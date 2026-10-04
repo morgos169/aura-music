@@ -521,6 +521,12 @@
       border-radius: 4px;
       object-fit: cover;
       flex-shrink: 0;
+      transition: transform 0.2s;
+    }
+    
+    .deck-thumbnail:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 10px rgba(0,0,0,0.5);
     }
 
     .deck-control-actions {
@@ -917,6 +923,114 @@
       .alert-toast-popup { bottom: 160px; }
     }
 
+    /* 확대된 앨범아트 전용 재생바 */
+    #album-art-modal .album-art-expanded-card {
+      width: min(92vw, 560px);
+      max-height: 94vh;
+      overflow-y: auto;
+      padding: 2rem 2rem 1.35rem;
+      background: linear-gradient(180deg, #202020 0%, #151515 100%);
+    }
+    #album-art-modal-img {
+      display: block;
+      width: min(100%, 430px) !important;
+      max-height: 54vh;
+      margin: 0 auto 1.1rem !important;
+      object-fit: cover;
+      border-radius: 14px;
+      box-shadow: 0 18px 50px rgba(0,0,0,.65);
+    }
+    .album-art-expanded-meta { text-align:center; margin-bottom:1rem; }
+    .album-art-expanded-controls {
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:.55rem;
+      margin-top:.75rem;
+    }
+    .album-art-control-btn {
+      width:40px;
+      height:40px;
+      border:0;
+      border-radius:50%;
+      background:rgba(255,255,255,.08);
+      color:#fff;
+      cursor:pointer;
+      display:grid;
+      place-items:center;
+      font-size:1rem;
+      transition:background .2s, transform .2s;
+    }
+    .album-art-control-btn:hover { background:rgba(255,255,255,.16); transform:scale(1.05); }
+    .album-art-control-btn.active { color:var(--accent); background:rgba(var(--accent-rgb),.14); }
+    .album-art-play-btn {
+      width:48px;
+      height:48px;
+      background:#fff;
+      color:#111;
+      font-size:1.1rem;
+    }
+    .album-art-play-btn:hover { background:#fff; }
+    .album-art-progress-row {
+      display:flex;
+      align-items:center;
+      gap:.65rem;
+      margin:.9rem 0 .8rem;
+    }
+    .album-art-time { min-width:36px; font-size:.72rem; color:var(--text-muted); text-align:center; }
+    .album-art-progress-rail {
+      flex:1;
+      height:4px;
+      border-radius:999px;
+      background:rgba(255,255,255,.15);
+      overflow:hidden;
+      cursor:pointer;
+    }
+    .album-art-progress-rail:hover { height:6px; }
+    #album-art-progress-fill { width:0%; height:100%; background:var(--accent); transition:width .15s linear; }
+    .album-art-extra-row {
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:.55rem;
+      padding-top:.75rem;
+      border-top:1px solid rgba(255,255,255,.07);
+    }
+    .album-art-extra-btn {
+      border:1px solid rgba(255,255,255,.1);
+      background:rgba(255,255,255,.05);
+      color:#fff;
+      border-radius:7px;
+      padding:.45rem .7rem;
+      cursor:pointer;
+      font:500 .8rem inherit;
+    }
+    .album-art-extra-btn:hover { background:rgba(255,255,255,.12); }
+    .album-art-volume-wrap { display:flex; align-items:center; gap:.35rem; margin-left:.25rem; }
+    #album-art-volume-slider { width:90px; accent-color:var(--accent); cursor:pointer; }
+
+    /* 모바일 전용 미니 재생 컨트롤 */
+    #mobile-background-controls { display: none; }
+    @media (max-width: 768px) {
+      #mobile-background-controls {
+        position: fixed; left: 10px; right: 10px; bottom: 151px; z-index: 1100;
+        height: 52px; padding: 0 10px; background: rgba(24,24,24,.96);
+        border: 1px solid rgba(255,255,255,.1); border-radius: 12px;
+        box-shadow: 0 8px 28px rgba(0,0,0,.45); display:flex; align-items:center;
+        gap:8px; backdrop-filter:blur(12px);
+      }
+      #mobile-background-controls .mobile-bg-title {
+        flex:1; min-width:0; font-size:.78rem; font-weight:600;
+        white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+      }
+      #mobile-background-controls button {
+        width:36px; height:36px; flex-shrink:0; border:0; border-radius:50%;
+        background:rgba(255,255,255,.08); color:#fff; cursor:pointer;
+        display:grid; place-items:center; font-size:.95rem;
+      }
+      #mobile-background-controls #mobile-bg-play { background:#fff; color:#111; }
+    }
+
     #youtube-visible-player-wrap {
       position: fixed;
       right: 16px;
@@ -1108,7 +1222,7 @@
 
   <footer class="persistent-player-deck">
     <div class="metadata-deck-display">
-      <img class="deck-thumbnail" id="deck-track-art" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" style="opacity:0;">
+      <img class="deck-thumbnail" id="deck-track-art" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" style="opacity:0;" title="클릭하여 앨범 아트 확대">
       <div class="qp-meta">
         <div class="qp-title" id="deck-track-name">재생 중인 곡이 없습니다</div>
         <div class="qp-artist" id="deck-artist-name">Aura Music</div>
@@ -1147,6 +1261,13 @@
     </div>
   </footer>
 
+  <div id="mobile-background-controls" aria-label="모바일 재생 컨트롤">
+    <div class="mobile-bg-title" id="mobile-bg-title">재생 중인 곡이 없습니다</div>
+    <button type="button" id="mobile-bg-prev" title="이전 곡">⏮</button>
+    <button type="button" id="mobile-bg-play" title="재생/일시정지">▶</button>
+    <button type="button" id="mobile-bg-next" title="다음 곡">⏭</button>
+  </div>
+
   <div class="queue-panel-drawer" id="queue-panel-drawer">
     <h3 style="font-size:1.1rem; font-weight:700;">다음 트랙 대기열</h3>
     <div class="queue-track-list" id="queue-track-list-target"></div>
@@ -1181,7 +1302,6 @@
     </div>
   </div>
 
-  <!-- Custom Delete Confirmation Modal -->
   <div class="playlist-modal-popup" id="delete-confirm-modal">
     <div class="modal-card" style="text-align:center;">
       <h3 class="modal-title" style="margin-bottom:0.5rem;">재생목록 삭제</h3>
@@ -1310,6 +1430,11 @@
         deckProgressFill: document.getElementById("deck-progress-fill"),
         deckProgressRail: document.getElementById("deck-progress-rail"),
         deckVolume: document.getElementById("deck-volume-slider"),
+        mobileBgControls: document.getElementById("mobile-background-controls"),
+        mobileBgTitle: document.getElementById("mobile-bg-title"),
+        mobileBgPrev: document.getElementById("mobile-bg-prev"),
+        mobileBgPlay: document.getElementById("mobile-bg-play"),
+        mobileBgNext: document.getElementById("mobile-bg-next"),
         
         queueToggleBtn: document.getElementById("utility-queue-toggle-btn"),
         queueDrawer: document.getElementById("queue-panel-drawer"),
@@ -1393,22 +1518,28 @@
       }
 
       function initSystemStorage() {
-        STATE.apiKey = localStorage.getItem("aura_ym_key") || "";
-        dom.apiKeyInput.value = STATE.apiKey;
-
-        const savedPlayerVisible = localStorage.getItem("aura_yt_player_visible");
-        STATE.ytPlayerVisible = savedPlayerVisible === null ? true : savedPlayerVisible === "1";
-        applyYtPlayerVisibility();
-
+        // 브라우저/로컬 파일 환경에서 localStorage가 차단되어도
+        // 앱의 나머지 기능(특히 재생 버튼)이 중단되지 않도록 안전하게 읽습니다.
         try {
+          STATE.apiKey = localStorage.getItem("aura_ym_key") || "";
+
+          const savedPlayerVisible = localStorage.getItem("aura_yt_player_visible");
+          STATE.ytPlayerVisible = savedPlayerVisible === null ? true : savedPlayerVisible === "1";
+
           STATE.likedTracks = JSON.parse(localStorage.getItem("aura_ym_liked") || "[]");
           STATE.historyTracks = JSON.parse(localStorage.getItem("aura_ym_history") || "[]");
           STATE.customPlaylists = JSON.parse(localStorage.getItem("aura_ym_custom_pls") || "{}");
-        } catch {
+        } catch (storageError) {
+          console.warn("localStorage를 사용할 수 없어 기본값으로 시작합니다.", storageError);
+          STATE.apiKey = "";
+          STATE.ytPlayerVisible = true;
           STATE.likedTracks = [];
           STATE.historyTracks = [];
           STATE.customPlaylists = {};
         }
+
+        if (dom.apiKeyInput) dom.apiKeyInput.value = STATE.apiKey;
+        applyYtPlayerVisibility();
         updateLikedListView();
         updateHistoryListView();
         updateCustomPlaylistsView();
@@ -1463,20 +1594,7 @@
         dom.lyricsContent.innerHTML = `<p style="color:var(--text-muted); padding:1rem;">공개 가사 API에서 검색 중...</p>`;
         dom.lyricsSourceInfo.style.display = "none";
 
-        try {
-          const apiUrl = `/api/lyrics?title=${encodeURIComponent(cleanTitle)}&artist=${encodeURIComponent(cleanArtist)}`;
-          const res = await fetch(apiUrl);
-          if (res.ok) {
-            const data = await res.json();
-            if (data.success && data.lyrics) {
-              displayLyrics(data.lyrics, `${data.source || "공개 API"} · 개인 감상용 표시`);
-              return;
-            }
-          }
-        } catch (e) {
-          console.warn("Server lyrics fetch failed", e);
-        }
-
+        // Try LRCLib
         try {
           const lrcUrl = `https://lrclib.net/api/get?artist_name=${encodeURIComponent(cleanArtist)}&track_name=${encodeURIComponent(cleanTitle)}`;
           const res = await fetch(lrcUrl);
@@ -1656,30 +1774,9 @@
       async function renderTop100View() {
         dom.top100ListTarget.innerHTML = `<p style="color:var(--text-muted); padding:1rem;">공식 차트를 불러오는 중...</p>`;
 
-        try {
-          const res = await fetch(`/api/top100?refresh=1&_=${Date.now()}`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data.success && Array.isArray(data.tracks) && data.tracks.length) {
-              const tracks = data.tracks.map(t => ({
-                id: t.id,
-                title: t.title,
-                artist: t.artist,
-                channelTitle: t.artist,
-                albumArt: t.albumArt,
-                rank: t.rank
-              }));
-              paintTop100Tracks(tracks, "인기 차트 Top 100 (Apple Music · 공식 RSS)");
-              return;
-            }
-          }
-        } catch (e) {
-          console.warn("Server chart API failed", e);
-        }
-
         const directApple = await fetchAppleChartDirect();
         if (directApple && directApple.length) {
-          paintTop100Tracks(directApple, "인기 차트 Top 100 (Apple Music · 직접 연동)");
+          paintTop100Tracks(directApple, "인기 차트 Top 100 (Apple Music · 공식 RSS)");
           return;
         }
 
@@ -1942,7 +2039,6 @@
         bindTrackEvents(dom.historyGrid, STATE.historyTracks, true);
       }
 
-      // 사용자 생성 재생목록 뷰 업데이트: 순서 변경 버튼(▲/▼)을 왼쪽으로 배치하여 삭제 버튼(✕)과 절대 겹치지 않도록 처리
       function updateCustomPlaylistsView() {
         const keys = Object.keys(STATE.customPlaylists);
         if (!keys.length) {
@@ -1996,7 +2092,6 @@
           });
         });
 
-        // 좌측 재생목록 위로 이동 버튼 이벤트
         dom.playlistsContainer.querySelectorAll(".move-playlist-up-btn").forEach(btn => {
           btn.addEventListener("click", (e) => {
             e.stopPropagation();
@@ -2006,7 +2101,6 @@
           });
         });
 
-        // 좌측 재생목록 아래로 이동 버튼 이벤트
         dom.playlistsContainer.querySelectorAll(".move-playlist-down-btn").forEach(btn => {
           btn.addEventListener("click", (e) => {
             e.stopPropagation();
@@ -2017,7 +2111,6 @@
           });
         });
 
-        // 우측 제거 버튼 이벤트
         dom.playlistsContainer.querySelectorAll(".remove-from-pl-btn").forEach(btn => {
           btn.addEventListener("click", (e) => {
             e.stopPropagation();
@@ -2033,7 +2126,6 @@
           });
         });
 
-        // 전체 재생목록 삭제 버튼 이벤트 (모달 활용)
         dom.playlistsContainer.querySelectorAll(".delete-pl-entire-btn").forEach(btn => {
           btn.addEventListener("click", () => {
             STATE.pendingDeletePlaylistName = btn.dataset.playlist;
@@ -2043,14 +2135,32 @@
         });
       }
 
+      // 사용자 재생목록 내 순서 변경을 처리합니다.
+      // 큐가 현재 이 재생목록을 재생중일 경우 실시간으로 동기화합니다.
       function reorderCustomPlaylist(playlistName, fromIdx, toIdx) {
         const list = STATE.customPlaylists[playlistName];
         if (!list || fromIdx < 0 || toIdx < 0 || fromIdx >= list.length || toIdx >= list.length) return;
+        
+        // 이동 전 상태에서 대기열과 재생목록이 일치하는지 확인하여 대기열 동기화 여부 판단
+        const isQueuePlayingThis = !STATE.shuffleActive && 
+                                   STATE.playbackQueue.length === list.length && 
+                                   STATE.playbackQueue.every((t, i) => t.id === list[i].id);
+
         const movedItem = list.splice(fromIdx, 1)[0];
         list.splice(toIdx, 0, movedItem);
         localStorage.setItem("aura_ym_custom_pls", JSON.stringify(STATE.customPlaylists));
         updateCustomPlaylistsView();
         triggerToast("재생목록 내 곡 순서가 변경되었습니다.");
+
+        // 조건이 맞으면 대기열에 실시간으로 순서 변경 적용
+        if (isQueuePlayingThis) {
+            const currentPlayingId = STATE.playbackQueue[STATE.currentQueueIndex]?.id;
+            STATE.playbackQueue = [...list];
+            if (currentPlayingId) {
+                STATE.currentQueueIndex = STATE.playbackQueue.findIndex(t => t.id === currentPlayingId);
+            }
+            renderQueuePanelListView();
+        }
       }
 
       function bindTrackEvents(container, trackList, isCard = false) {
@@ -2172,11 +2282,28 @@
 
       function setupMediaSessionActions() {
         if (!('mediaSession' in navigator)) return;
-        
-        navigator.mediaSession.setActionHandler('play', () => { if(STATE.isEngineReady) STATE.playerEngine.playVideo(); });
-        navigator.mediaSession.setActionHandler('pause', () => { if(STATE.isEngineReady) STATE.playerEngine.pauseVideo(); });
-        navigator.mediaSession.setActionHandler('previoustrack', () => skipPrevTrack());
-        navigator.mediaSession.setActionHandler('nexttrack', () => skipNextTrack());
+        const registerMediaAction = (action, handler) => {
+          try { navigator.mediaSession.setActionHandler(action, handler); } catch (e) {}
+        };
+        registerMediaAction('play', () => {
+          if (STATE.isEngineReady && STATE.playerEngine) STATE.playerEngine.playVideo();
+        });
+        registerMediaAction('pause', () => {
+          if (STATE.isEngineReady && STATE.playerEngine) STATE.playerEngine.pauseVideo();
+        });
+        registerMediaAction('previoustrack', () => skipPrevTrack());
+        registerMediaAction('nexttrack', () => skipNextTrack());
+        registerMediaAction('seekbackward', () => {
+          if (STATE.isEngineReady && STATE.playerEngine) {
+            STATE.playerEngine.seekTo(Math.max(0, STATE.playerEngine.getCurrentTime() - 10), true);
+          }
+        });
+        registerMediaAction('seekforward', () => {
+          if (STATE.isEngineReady && STATE.playerEngine) {
+            const dur = STATE.playerEngine.getDuration();
+            STATE.playerEngine.seekTo(Math.min(dur || Infinity, STATE.playerEngine.getCurrentTime() + 10), true);
+          }
+        });
       }
 
       async function executeTrackPlayback() {
@@ -2210,9 +2337,11 @@
 
         dom.deckName.textContent = track.title;
         dom.deckArtist.textContent = track.artist || track.channelTitle || "알 수 없음";
-        dom.deckArt.src = track.albumArt || `https://i.ytimg.com/vi/${ytVideoId}/mqdefault.jpg`;
+        if (dom.mobileBgTitle) dom.mobileBgTitle.textContent = `${track.title} · ${track.artist || track.channelTitle || "Aura Music"}`;
+        dom.deckArt.src = `https://i.ytimg.com/vi/${ytVideoId}/mqdefault.jpg`;
         dom.deckArt.style.opacity = "1";
         dom.deckPlayBtn.disabled = false;
+        if (window.syncAlbumArtModalTrack) window.syncAlbumArtModalTrack(track);
 
         const isLiked = STATE.likedTracks.some(t => t.id === track.id);
         dom.deckLikeBtn.classList.toggle("active", isLiked);
@@ -2263,6 +2392,7 @@
           
           const pct = dur ? (cur / dur) * 100 : 0;
           dom.deckProgressFill.style.width = `${pct}%`;
+          if (window.updateAlbumArtModalPlayback) window.updateAlbumArtModalPlayback(cur, dur, pct);
         }, 500);
       }
 
@@ -2278,89 +2408,279 @@
               </div>
               <img class="qp-thumbnail" src="https://i.ytimg.com/vi/${track.id}/mqdefault.jpg" style="width:36px; height:36px; pointer-events:none; flex-shrink:0;">
               <div class="qp-meta" style="pointer-events:none; flex:1; min-width:0;">
-                <div class="qp-title" style="font-size:0.88rem; ${isCurrent ? 'color:var(--accent); font-weight:700;' : ''}">${track.title}</div>
+                <div class="qp-title" style="font-size:0.88rem; ${isCurrent ? 'color:var(--accent);' : ''}">${track.title}</div>
                 <div class="qp-artist" style="font-size:0.75rem;">${track.channelTitle || track.artist || ''}</div>
               </div>
+              <button type="button" class="remove-from-queue-btn" data-index="${idx}" title="대기열에서 제거" style="background:transparent; border:none; color:#aaa; cursor:pointer; font-size:1rem; padding:0.2rem; margin-left: auto;">✕</button>
             </div>
           `;
         }).join("");
 
-        dom.queueListTarget.querySelectorAll(".queue-item-row").forEach(el => {
-          el.addEventListener("click", (e) => {
-            if (e.target.closest(".queue-move-btn")) return;
-            STATE.currentQueueIndex = parseInt(el.dataset.index);
+        // 큐 아이템 클릭 시 바로 재생
+        dom.queueListTarget.querySelectorAll('.queue-item-row').forEach(row => {
+          row.addEventListener('click', (e) => {
+            if (e.target.closest('.queue-move-up') || e.target.closest('.queue-move-down') || e.target.closest('.remove-from-queue-btn')) return;
+            STATE.currentQueueIndex = Number(row.dataset.index);
             executeTrackPlayback();
           });
         });
 
-        dom.queueListTarget.querySelectorAll(".queue-move-up").forEach(btn => {
-          btn.addEventListener("click", (e) => {
+        // 대기열 순서 위로 변경 (재생목록 원본에는 저장되지 않음)
+        dom.queueListTarget.querySelectorAll('.queue-move-up').forEach(btn => {
+          btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            const idx = parseInt(btn.dataset.index);
-            if (idx > 0) reorderQueue(idx, idx - 1);
+            const idx = Number(btn.dataset.index);
+            if (idx > 0) {
+              const movedItem = STATE.playbackQueue.splice(idx, 1)[0];
+              STATE.playbackQueue.splice(idx - 1, 0, movedItem);
+              if (STATE.currentQueueIndex === idx) STATE.currentQueueIndex = idx - 1;
+              else if (STATE.currentQueueIndex === idx - 1) STATE.currentQueueIndex = idx;
+              renderQueuePanelListView();
+            }
           });
         });
 
-        dom.queueListTarget.querySelectorAll(".queue-move-down").forEach(btn => {
-          btn.addEventListener("click", (e) => {
+        // 대기열 순서 아래로 변경
+        dom.queueListTarget.querySelectorAll('.queue-move-down').forEach(btn => {
+          btn.addEventListener('click', (e) => {
             e.stopPropagation();
-            const idx = parseInt(btn.dataset.index);
-            if (idx < STATE.playbackQueue.length - 1) reorderQueue(idx, idx + 1);
+            const idx = Number(btn.dataset.index);
+            if (idx < STATE.playbackQueue.length - 1) {
+              const movedItem = STATE.playbackQueue.splice(idx, 1)[0];
+              STATE.playbackQueue.splice(idx + 1, 0, movedItem);
+              if (STATE.currentQueueIndex === idx) STATE.currentQueueIndex = idx + 1;
+              else if (STATE.currentQueueIndex === idx + 1) STATE.currentQueueIndex = idx;
+              renderQueuePanelListView();
+            }
           });
         });
-      }
 
-      function reorderQueue(fromIdx, toIdx) {
-        const movedTrack = STATE.playbackQueue.splice(fromIdx, 1)[0];
-        STATE.playbackQueue.splice(toIdx, 0, movedTrack);
-
-        if (STATE.currentQueueIndex === fromIdx) {
-          STATE.currentQueueIndex = toIdx;
-        } else if (STATE.currentQueueIndex === toIdx) {
-          STATE.currentQueueIndex = fromIdx;
-        }
-
-        renderQueuePanelListView();
-      }
-
-      function highlightActiveElementsGlobal() {
-        const currentTrack = STATE.playbackQueue[STATE.currentQueueIndex];
-        if (!currentTrack) return;
-        document.querySelectorAll(".table-row, .quick-pick-item, .music-square-card").forEach(el => {
-          if (el.dataset.id === currentTrack.id) { el.classList.add("active-playing"); } 
-          else { el.classList.remove("active-playing"); }
+        // 대기열에서 제거
+        dom.queueListTarget.querySelectorAll('.remove-from-queue-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const idx = Number(btn.dataset.index);
+            STATE.playbackQueue.splice(idx, 1);
+            if (idx < STATE.currentQueueIndex) {
+              STATE.currentQueueIndex--;
+            } else if (idx === STATE.currentQueueIndex) {
+              if (STATE.playbackQueue.length > 0) {
+                if (STATE.currentQueueIndex >= STATE.playbackQueue.length) {
+                  STATE.currentQueueIndex = 0;
+                }
+                executeTrackPlayback();
+              } else {
+                STATE.currentQueueIndex = -1;
+                dom.deckName.textContent = "재생 중인 곡이 없습니다";
+                dom.deckArtist.textContent = "Aura Music";
+                dom.deckArt.style.opacity = "0";
+                if (STATE.isEngineReady) STATE.playerEngine.stopVideo();
+              }
+            }
+            renderQueuePanelListView();
+          });
         });
       }
 
       function skipNextTrack() {
-        if (!STATE.playbackQueue.length) return;
-        if (STATE.repeatMode === "one") { executeTrackPlayback(); return; }
+        if (STATE.playbackQueue.length === 0) return;
+        if (STATE.repeatMode === "one") {
+          STATE.playerEngine.seekTo(0);
+          STATE.playerEngine.playVideo();
+          return;
+        }
         STATE.currentQueueIndex++;
         if (STATE.currentQueueIndex >= STATE.playbackQueue.length) {
-          STATE.currentQueueIndex = 0; 
-          triggerToast("재생목록이 끝나 처음 곡부터 다시 재생합니다.");
+          if (STATE.repeatMode === "all") {
+            STATE.currentQueueIndex = 0;
+          } else {
+            STATE.currentQueueIndex = 0;
+            executeTrackPlayback();
+            setTimeout(() => STATE.playerEngine.pauseVideo(), 500);
+            return;
+          }
         }
         executeTrackPlayback();
       }
 
       function skipPrevTrack() {
-        if (!STATE.playbackQueue.length) return;
+        if (STATE.playbackQueue.length === 0) return;
+        if (STATE.playerEngine && STATE.playerEngine.getCurrentTime() > 3) {
+          STATE.playerEngine.seekTo(0);
+          return;
+        }
         STATE.currentQueueIndex--;
-        if (STATE.currentQueueIndex < 0) { STATE.currentQueueIndex = STATE.playbackQueue.length - 1; }
+        if (STATE.currentQueueIndex < 0) {
+          STATE.currentQueueIndex = STATE.playbackQueue.length - 1;
+        }
         executeTrackPlayback();
       }
 
-      function switchPanel(targetPaneId) {
-        dom.navItems.forEach(btn => btn.classList.toggle("active", btn.dataset.target === targetPaneId));
-        dom.viewPanes.forEach(pane => pane.classList.toggle("active", pane.id === targetPaneId));
-        
-        if (targetPaneId === "pane-top100") renderTop100View();
-        if (targetPaneId === "pane-home") scheduleHomeFeedsRefresh("force");
+      function highlightActiveElementsGlobal() {
+        const activeId = STATE.playbackQueue[STATE.currentQueueIndex]?.id;
+        document.querySelectorAll(".table-row, .quick-pick-item, .music-square-card").forEach(el => {
+          el.classList.remove("active-playing");
+          if (activeId && el.dataset.id === activeId) {
+            el.classList.add("active-playing");
+          }
+        });
       }
 
-      function initCoreEventListeners() {
-        dom.navItems.forEach(item => {
-          item.addEventListener("click", () => switchPanel(item.dataset.target));
+      function switchPanel(targetId) {
+        dom.navItems.forEach(nav => nav.classList.remove("active"));
+        document.querySelector(`[data-target="${targetId}"]`)?.classList.add("active");
+
+        dom.viewPanes.forEach(pane => pane.classList.remove("active"));
+        document.getElementById(targetId)?.classList.add("active");
+
+        if (targetId === "pane-home") renderHomeFeeds();
+        else if (targetId === "pane-top100") renderTop100View();
+        else if (targetId === "pane-library") {
+          updateLikedListView();
+          updateCustomPlaylistsView();
+        }
+      }
+
+      function createAlbumArtModal() {
+        const albumArtModalHTML = `
+          <div class="playlist-modal-popup" id="album-art-modal" style="z-index: 9999;">
+            <div class="modal-card album-art-expanded-card" style="text-align:center; position:relative;">
+              <button type="button" id="album-art-close-x" style="position:absolute; top:12px; right:12px; z-index:2; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:50%; width:32px; height:32px; color:#aaa; cursor:pointer; font-size:1.2rem; display:grid; place-items:center; transition:all 0.2s;">×</button>
+              <img id="album-art-modal-img" src="" alt="앨범 아트">
+              <div class="album-art-expanded-meta">
+                <h3 id="album-art-modal-title" style="font-size:1.35rem; font-weight:700; margin-bottom:.35rem; color:#fff; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;"></h3>
+                <p id="album-art-modal-artist" style="font-size:1rem; color:var(--text-muted);"></p>
+              </div>
+
+              <div class="album-art-progress-row">
+                <span class="album-art-time" id="album-art-current-time">0:00</span>
+                <div class="album-art-progress-rail" id="album-art-progress-rail">
+                  <div id="album-art-progress-fill"></div>
+                </div>
+                <span class="album-art-time" id="album-art-total-time">0:00</span>
+              </div>
+
+              <div class="album-art-expanded-controls">
+                <button type="button" class="album-art-control-btn" id="album-art-prev-btn" title="이전 곡">⏮</button>
+                <button type="button" class="album-art-control-btn album-art-play-btn" id="album-art-play-btn" title="재생/일시정지">▶</button>
+                <button type="button" class="album-art-control-btn" id="album-art-next-btn" title="다음 곡">⏭</button>
+              </div>
+
+              <div class="album-art-extra-row">
+                <button type="button" class="album-art-extra-btn" id="album-art-lyrics-btn">📝 가사</button>
+                <button type="button" class="album-art-extra-btn" id="album-art-queue-btn">☰ 대기열</button>
+                <div class="album-art-volume-wrap">
+                  <span style="font-size:.85rem; color:var(--text-muted);">🔊</span>
+                  <input type="range" id="album-art-volume-slider" min="0" max="100" value="80" title="음량">
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', albumArtModalHTML);
+
+        const albumArtModal = document.getElementById('album-art-modal');
+        const albumArtModalImg = document.getElementById('album-art-modal-img');
+        const albumArtModalTitle = document.getElementById('album-art-modal-title');
+        const albumArtModalArtist = document.getElementById('album-art-modal-artist');
+        const albumArtCloseX = document.getElementById('album-art-close-x');
+        const albumArtPlayBtn = document.getElementById('album-art-play-btn');
+        const albumArtPrevBtn = document.getElementById('album-art-prev-btn');
+        const albumArtNextBtn = document.getElementById('album-art-next-btn');
+        const albumArtProgressRail = document.getElementById('album-art-progress-rail');
+        const albumArtProgressFill = document.getElementById('album-art-progress-fill');
+        const albumArtCurrentTime = document.getElementById('album-art-current-time');
+        const albumArtTotalTime = document.getElementById('album-art-total-time');
+        const albumArtVolumeSlider = document.getElementById('album-art-volume-slider');
+        const albumArtLyricsBtn = document.getElementById('album-art-lyrics-btn');
+        const albumArtQueueBtn = document.getElementById('album-art-queue-btn');
+
+        function getCurrentAlbumArtUrl(track) {
+          if (!track) return '';
+          return track.albumArt || `https://i.ytimg.com/vi/${track.ytId || track.id}/hqdefault.jpg`;
+        }
+
+        function syncAlbumArtModalTrack(track) {
+          if (!track || !albumArtModal.classList.contains('active-modal')) return;
+          albumArtModalImg.src = getCurrentAlbumArtUrl(track);
+          albumArtModalTitle.textContent = track.title || '';
+          albumArtModalArtist.textContent = track.artist || track.channelTitle || 'Aura Music';
+          albumArtCurrentTime.textContent = dom.deckTimeCurrent.textContent || '0:00';
+          albumArtTotalTime.textContent = dom.deckTimeTotal.textContent || '0:00';
+          albumArtProgressFill.style.width = dom.deckProgressFill.style.width || '0%';
+          albumArtVolumeSlider.value = dom.deckVolume.value || 80;
+        }
+
+        window.syncAlbumArtModalTrack = syncAlbumArtModalTrack;
+        window.updateAlbumArtModalPlayback = (cur, dur, pct) => {
+          if (!albumArtModal.classList.contains('active-modal')) return;
+          albumArtCurrentTime.textContent = parseTime(cur);
+          albumArtTotalTime.textContent = parseTime(dur);
+          albumArtProgressFill.style.width = `${Math.max(0, Math.min(100, pct || 0))}%`;
+        };
+        window.setAlbumArtModalPlayState = (isPlaying) => {
+          albumArtPlayBtn.textContent = isPlaying ? '❚❚' : '▶';
+        };
+
+        dom.deckArt.style.cursor = 'pointer';
+        dom.deckArt.addEventListener('click', () => {
+          const track = STATE.playbackQueue[STATE.currentQueueIndex];
+          if (!track) return;
+          albumArtModal.classList.add('active-modal');
+          syncAlbumArtModalTrack(track);
+          if (STATE.isEngineReady && STATE.playerEngine.getPlayerState) {
+            window.setAlbumArtModalPlayState(STATE.playerEngine.getPlayerState() === YT.PlayerState.PLAYING);
+          }
+        });
+
+        albumArtPlayBtn.addEventListener('click', () => {
+          if (!STATE.isEngineReady || !STATE.playerEngine) return;
+          const state = STATE.playerEngine.getPlayerState();
+          if (state === YT.PlayerState.PLAYING) STATE.playerEngine.pauseVideo();
+          else STATE.playerEngine.playVideo();
+        });
+        albumArtPrevBtn.addEventListener('click', () => skipPrevTrack());
+        albumArtNextBtn.addEventListener('click', () => skipNextTrack());
+
+        albumArtProgressRail.addEventListener('click', (e) => {
+          if (!STATE.isEngineReady || !STATE.playerEngine) return;
+          const rect = albumArtProgressRail.getBoundingClientRect();
+          const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+          const dur = STATE.playerEngine.getDuration();
+          if (dur) STATE.playerEngine.seekTo(pos * dur, true);
+        });
+
+        albumArtVolumeSlider.addEventListener('input', (e) => {
+          const value = e.target.value;
+          dom.deckVolume.value = value;
+          if (STATE.isEngineReady && STATE.playerEngine) STATE.playerEngine.setVolume(value);
+        });
+
+        albumArtLyricsBtn.addEventListener('click', () => {
+          albumArtModal.classList.remove('active-modal');
+          dom.lyricsDrawer.classList.add('open');
+          dom.queueDrawer.classList.remove('open');
+          updateLyricsView();
+        });
+
+        albumArtQueueBtn.addEventListener('click', () => {
+          albumArtModal.classList.remove('active-modal');
+          dom.queueDrawer.classList.add('open');
+          dom.lyricsDrawer.classList.remove('open');
+          renderQueuePanelListView();
+        });
+
+        albumArtCloseX.addEventListener('click', () => albumArtModal.classList.remove('active-modal'));
+        albumArtCloseX.addEventListener('mouseover', () => { albumArtCloseX.style.color = '#fff'; albumArtCloseX.style.background = 'rgba(255,255,255,0.15)'; });
+        albumArtCloseX.addEventListener('mouseout', () => { albumArtCloseX.style.color = '#aaa'; albumArtCloseX.style.background = 'rgba(255,255,255,0.05)'; });
+        albumArtModal.addEventListener('click', (e) => {
+          if (e.target === albumArtModal) albumArtModal.classList.remove('active-modal');
+        });
+      }
+
+      function initializeEvents() {
+        dom.navItems.forEach(nav => {
+          nav.addEventListener("click", () => switchPanel(nav.dataset.target));
         });
 
         dom.moodChips.forEach(chip => {
@@ -2375,65 +2695,181 @@
         dom.searchField.addEventListener("keydown", (e) => {
           if (e.key === "Enter") dispatchSearch(dom.searchField.value);
         });
-
-        dom.searchLoadMoreBtn.addEventListener("click", () => {
-          dispatchSearch(STATE.currentSearchQuery, true);
-        });
         
-        dom.homeLoadMoreBtn.addEventListener("click", () => {
-          renderHomeFeeds(true);
+        dom.searchLoadMoreBtn.addEventListener("click", () => {
+          if (STATE.currentSearchQuery) dispatchSearch(STATE.currentSearchQuery, true);
         });
 
-        const scrollObserver = new IntersectionObserver((entries) => {
-          entries.forEach(entry => {
-            if (entry.isIntersecting) {
-              if (entry.target === dom.searchLoadMoreBtn && STATE.searchNextPageToken && !STATE.isSearching) {
-                dispatchSearch(STATE.currentSearchQuery, true);
-              }
-              if (entry.target === dom.homeLoadMoreBtn && STATE.homeNextPageToken && !STATE.isHomeLoading) {
-                renderHomeFeeds(true);
-              }
-            }
-          });
-        }, {
-          root: dom.viewContentPane,
-          rootMargin: "0px 0px 300px 0px",
-          threshold: 0.1
-        });
-
-        scrollObserver.observe(dom.searchLoadMoreBtn);
-        scrollObserver.observe(dom.homeLoadMoreBtn);
+        dom.homeLoadMoreBtn.addEventListener("click", () => renderHomeFeeds(true));
 
         dom.createPlaylistBtn.addEventListener("click", createNewPlaylist);
         dom.createPlaylistInput.addEventListener("keydown", (e) => {
           if (e.key === "Enter") createNewPlaylist();
         });
 
+        dom.saveKeyBtn.addEventListener("click", () => {
+          const val = dom.apiKeyInput.value.trim();
+          localStorage.setItem("aura_ym_key", val);
+          STATE.apiKey = val;
+          triggerToast(val ? "API 키가 저장되었습니다." : "API 키가 초기화되었습니다.");
+          renderHomeFeeds(false, true);
+        });
+
+        dom.ytPlayerVisibleToggle.addEventListener("change", (e) => {
+          setYtPlayerVisible(e.target.checked);
+        });
+
+        dom.deckPlayBtn.addEventListener("click", () => {
+          if (!STATE.isEngineReady) return;
+          const state = STATE.playerEngine.getPlayerState();
+          if (state === 1) STATE.playerEngine.pauseVideo();
+          else STATE.playerEngine.playVideo();
+        });
+
+        dom.deckPrevBtn.addEventListener("click", skipPrevTrack);
+        dom.deckNextBtn.addEventListener("click", skipNextTrack);
+
+        dom.mobileBgPrev?.addEventListener("click", skipPrevTrack);
+        dom.mobileBgNext?.addEventListener("click", skipNextTrack);
+        dom.mobileBgPlay?.addEventListener("click", () => {
+          if (!STATE.isEngineReady || !STATE.playerEngine) return;
+          const state = STATE.playerEngine.getPlayerState();
+          if (state === YT.PlayerState.PLAYING) STATE.playerEngine.pauseVideo();
+          else STATE.playerEngine.playVideo();
+        });
+
+        dom.deckShuffleBtn.addEventListener("click", () => {
+          STATE.shuffleActive = !STATE.shuffleActive;
+          dom.deckShuffleBtn.classList.toggle("active", STATE.shuffleActive);
+          dom.deckShuffleBtn.setAttribute("aria-pressed", String(STATE.shuffleActive));
+
+          if (STATE.playbackQueue.length <= 1) {
+            triggerToast(STATE.shuffleActive ? "셔플 켜짐 · 곡이 2개 이상이면 순서가 섞입니다." : "셔플 꺼짐");
+            return;
+          }
+
+          if (STATE.shuffleActive) {
+            STATE.preShuffleQueue = [...STATE.playbackQueue];
+            const currentTrack = STATE.playbackQueue[STATE.currentQueueIndex];
+            const rest = STATE.playbackQueue.filter((_, idx) => idx !== STATE.currentQueueIndex);
+            for (let i = rest.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [rest[i], rest[j]] = [rest[j], rest[i]];
+            }
+            STATE.playbackQueue = [currentTrack, ...rest];
+            STATE.currentQueueIndex = 0;
+          } else {
+            const currentTrack = STATE.playbackQueue[STATE.currentQueueIndex];
+            STATE.playbackQueue = [...STATE.preShuffleQueue];
+            STATE.currentQueueIndex = STATE.playbackQueue.findIndex(t => t.id === currentTrack.id);
+            if (STATE.currentQueueIndex === -1) STATE.currentQueueIndex = 0;
+          }
+          renderQueuePanelListView();
+          triggerToast(STATE.shuffleActive ? "셔플 재생 켜짐" : "셔플 재생 꺼짐");
+        });
+
+        dom.deckRepeatBtn.addEventListener("click", () => {
+          if (STATE.repeatMode === "none") {
+            STATE.repeatMode = "all";
+            dom.deckRepeatBtn.classList.add("active");
+            dom.deckRepeatBtn.textContent = "🔁";
+            dom.deckRepeatBtn.setAttribute("aria-label", "전체 반복 켜짐");
+            dom.deckRepeatBtn.setAttribute("title", "전체 반복");
+            triggerToast("전체 반복 켜짐");
+          } else if (STATE.repeatMode === "all") {
+            STATE.repeatMode = "one";
+            dom.deckRepeatBtn.classList.add("active");
+            dom.deckRepeatBtn.textContent = "🔂";
+            dom.deckRepeatBtn.setAttribute("aria-label", "한 곡 반복 켜짐");
+            dom.deckRepeatBtn.setAttribute("title", "한 곡 반복");
+            triggerToast("한 곡 반복 켜짐");
+          } else {
+            STATE.repeatMode = "none";
+            dom.deckRepeatBtn.classList.remove("active");
+            dom.deckRepeatBtn.textContent = "🔁";
+            dom.deckRepeatBtn.setAttribute("aria-label", "반복 꺼짐");
+            dom.deckRepeatBtn.setAttribute("title", "반복");
+            triggerToast("반복 재생 꺼짐");
+          }
+          dom.deckRepeatBtn.setAttribute("aria-pressed", String(STATE.repeatMode !== "none"));
+        });
+
+        dom.deckLikeBtn.addEventListener("click", () => {
+          const track = STATE.playbackQueue[STATE.currentQueueIndex];
+          if (!track) return;
+          const idx = STATE.likedTracks.findIndex(t => t.id === track.id);
+          if (idx !== -1) {
+            STATE.likedTracks.splice(idx, 1);
+            dom.deckLikeBtn.classList.remove("active");
+            dom.deckLikeBtn.textContent = "♡";
+            triggerToast("좋아요 취소");
+          } else {
+            STATE.likedTracks.push(track);
+            dom.deckLikeBtn.classList.add("active");
+            dom.deckLikeBtn.textContent = "♥";
+            triggerToast("좋아요 한 음악에 추가됨");
+          }
+          localStorage.setItem("aura_ym_liked", JSON.stringify(STATE.likedTracks));
+          updateLikedListView();
+        });
+
+        dom.deckAddBtn.addEventListener("click", () => {
+          const track = STATE.playbackQueue[STATE.currentQueueIndex];
+          if (track) openPlaylistModal(track);
+        });
+
+        dom.deckVolume.addEventListener("input", (e) => {
+          const value = e.target.value;
+          const albumArtVolume = document.getElementById('album-art-volume-slider');
+          if (albumArtVolume) albumArtVolume.value = value;
+          if (STATE.isEngineReady) STATE.playerEngine.setVolume(value);
+        });
+
+        dom.deckProgressRail.addEventListener("click", (e) => {
+          if (!STATE.isEngineReady) return;
+          const rect = dom.deckProgressRail.getBoundingClientRect();
+          const pos = (e.clientX - rect.left) / rect.width;
+          const dur = STATE.playerEngine.getDuration();
+          if (dur) STATE.playerEngine.seekTo(pos * dur);
+        });
+
+        dom.queueToggleBtn.addEventListener("click", () => {
+          dom.queueDrawer.classList.toggle("open");
+          if (dom.queueDrawer.classList.contains("open")) {
+              dom.lyricsDrawer.classList.remove("open");
+          }
+        });
+
+        dom.lyricsToggleBtn.addEventListener("click", () => {
+          dom.lyricsDrawer.classList.toggle("open");
+          if (dom.lyricsDrawer.classList.contains("open")) {
+              dom.queueDrawer.classList.remove("open");
+              updateLyricsView();
+          }
+        });
+
         dom.modalCloseBtn.addEventListener("click", closePlaylistModal);
         dom.playlistModal.addEventListener("click", (e) => {
-          if(e.target === dom.playlistModal) closePlaylistModal();
+          if (e.target === dom.playlistModal) closePlaylistModal();
         });
 
         dom.deleteConfirmCancelBtn.addEventListener("click", () => {
           dom.deleteConfirmModal.classList.remove("active-modal");
           STATE.pendingDeletePlaylistName = null;
         });
-
         dom.deleteConfirmOkBtn.addEventListener("click", () => {
           if (STATE.pendingDeletePlaylistName) {
             deletePlaylist(STATE.pendingDeletePlaylistName);
-            STATE.pendingDeletePlaylistName = null;
           }
           dom.deleteConfirmModal.classList.remove("active-modal");
+          STATE.pendingDeletePlaylistName = null;
         });
 
         dom.lyricsManualEditBtn.addEventListener("click", () => {
           const track = STATE.playbackQueue[STATE.currentQueueIndex];
           if (!track) return triggerToast("재생 중인 곡이 없습니다.");
-          
           const trackKey = `aura_custom_lyrics_${track.id}`;
-          const existingCustom = localStorage.getItem(trackKey);
-          dom.lyricsEditTextarea.value = existingCustom || dom.lyricsContent.innerText.replace(/\[.*가사.*\]/g, "").trim();
+          dom.lyricsEditTextarea.value = localStorage.getItem(trackKey) || "";
           dom.lyricsEditModal.classList.add("active-modal");
         });
 
@@ -2444,164 +2880,87 @@
         dom.lyricsEditSaveBtn.addEventListener("click", () => {
           const track = STATE.playbackQueue[STATE.currentQueueIndex];
           if (!track) return;
-
           const val = dom.lyricsEditTextarea.value.trim();
           const trackKey = `aura_custom_lyrics_${track.id}`;
           if (val) {
             localStorage.setItem(trackKey, val);
-            triggerToast("가사가 저장되었습니다!");
+            triggerToast("가사가 저장되었습니다.");
           } else {
             localStorage.removeItem(trackKey);
-            triggerToast("가사 설정이 초기화되었습니다.");
+            triggerToast("저장된 가사가 삭제되었습니다.");
           }
           dom.lyricsEditModal.classList.remove("active-modal");
           updateLyricsView();
         });
 
-        dom.lyricsToggleBtn.addEventListener("click", () => {
-          dom.lyricsDrawer.classList.toggle("open");
-          dom.queueDrawer.classList.remove("open");
-        });
+        createAlbumArtModal();
+      }
 
-        dom.queueToggleBtn.addEventListener("click", () => {
-          dom.queueDrawer.classList.toggle("open");
-          dom.lyricsDrawer.classList.remove("open");
-        });
-
-        dom.deckNextBtn.addEventListener("click", skipNextTrack);
-        dom.deckPrevBtn.addEventListener("click", skipPrevTrack);
-
-        dom.deckShuffleBtn.addEventListener("click", () => {
-          STATE.shuffleActive = !STATE.shuffleActive;
-          dom.deckShuffleBtn.classList.toggle("active", STATE.shuffleActive);
-          triggerToast(STATE.shuffleActive ? "셔플 재생 켜짐" : "셔플 재생 끄기");
-        });
-
-        dom.deckRepeatBtn.addEventListener("click", () => {
-          if (STATE.repeatMode === "none") {
-            STATE.repeatMode = "all";
-            dom.deckRepeatBtn.classList.add("active");
-            dom.deckRepeatBtn.textContent = "🔁";
-            triggerToast("전체 반복 재생");
-          } else if (STATE.repeatMode === "all") {
-            STATE.repeatMode = "one";
-            dom.deckRepeatBtn.classList.add("active");
-            dom.deckRepeatBtn.textContent = "🔂";
-            triggerToast("한 곡 반복 재생");
-          } else {
-            STATE.repeatMode = "none";
-            dom.deckRepeatBtn.classList.remove("active");
-            dom.deckRepeatBtn.textContent = "🔁";
-            triggerToast("반복 재생 끄기");
+      window.onYouTubeIframeAPIReady = function() {
+        STATE.playerEngine = new YT.Player('youtube-iframe-hardware-engine', {
+          height: '100%', width: '100%',
+          videoId: '',
+          playerVars: { 'autoplay': 1, 'controls': 1, 'disablekb': 1, 'fs': 0, 'rel': 0 },
+          events: {
+            'onReady': (e) => {
+              STATE.isEngineReady = true;
+              e.target.setVolume(dom.deckVolume.value);
+              const albumArtVolume = document.getElementById('album-art-volume-slider');
+              if (albumArtVolume) albumArtVolume.value = dom.deckVolume.value;
+              
+              if (!STATE.playbackQueue.length && CORE_DATABASE.all.length > 0) {
+                 const startTrack = CORE_DATABASE.all[0];
+                 STATE.playbackQueue = [startTrack];
+                 STATE.currentQueueIndex = 0;
+                 dom.deckName.textContent = startTrack.title;
+                 dom.deckArtist.textContent = startTrack.channelTitle;
+                 dom.deckArt.src = `https://i.ytimg.com/vi/${startTrack.id}/mqdefault.jpg`;
+                 dom.deckArt.style.opacity = "1";
+                 renderQueuePanelListView();
+              }
+            },
+            'onStateChange': (e) => {
+              if (e.data === YT.PlayerState.PLAYING) {
+                dom.deckPlayIcon.innerHTML = `<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>`;
+                if (dom.mobileBgPlay) dom.mobileBgPlay.textContent = "❚❚";
+                if (window.setAlbumArtModalPlayState) window.setAlbumArtModalPlayState(true);
+              } else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) {
+                dom.deckPlayIcon.innerHTML = `<path d="M8 5v14l11-7z"/>`;
+                if (dom.mobileBgPlay) dom.mobileBgPlay.textContent = "▶";
+                if (window.setAlbumArtModalPlayState) window.setAlbumArtModalPlayState(false);
+              }
+              if (e.data === YT.PlayerState.ENDED) {
+                skipNextTrack();
+              }
+            },
+            'onError': (e) => {
+              console.error("YT Player Error", e.data);
+              triggerToast("해당 곡을 재생할 수 없습니다. 다음 곡으로 넘어갑니다.");
+              setTimeout(() => skipNextTrack(), 2000);
+            }
           }
         });
+      };
 
-        dom.deckLikeBtn.addEventListener("click", () => {
-          const track = STATE.playbackQueue[STATE.currentQueueIndex];
-          if (!track) return;
-          const idx = STATE.likedTracks.findIndex(t => t.id === track.id);
-          if (idx >= 0) {
-            STATE.likedTracks.splice(idx, 1);
-            dom.deckLikeBtn.classList.remove("active");
-            dom.deckLikeBtn.textContent = "♡";
-            triggerToast("좋아요 한 음악에서 제거되었습니다.");
-          } else {
-            STATE.likedTracks.push(track);
-            dom.deckLikeBtn.classList.add("active");
-            dom.deckLikeBtn.textContent = "♥";
-            triggerToast("좋아요 한 음악에 추가되었습니다.");
-          }
-          localStorage.setItem("aura_ym_liked", JSON.stringify(STATE.likedTracks));
-          updateLikedListView();
-        });
-
-        dom.deckAddBtn.addEventListener("click", () => {
-          const track = STATE.playbackQueue[STATE.currentQueueIndex];
-          if (!track) return triggerToast("재생 중인 곡이 없습니다.");
-          openPlaylistModal(track);
-        });
-
-        dom.saveKeyBtn.addEventListener("click", () => {
-          const k = dom.apiKeyInput.value.trim();
-          STATE.apiKey = k;
-          localStorage.setItem("aura_ym_key", k);
-          triggerToast(k ? "API Key가 저장되었습니다." : "API Key가 지워졌습니다.");
-          renderHomeFeeds(false, true);
-        });
-
-        if (dom.ytPlayerVisibleToggle) {
-          dom.ytPlayerVisibleToggle.addEventListener("change", () => {
-            setYtPlayerVisible(dom.ytPlayerVisibleToggle.checked);
-            triggerToast(STATE.ytPlayerVisible ? "YouTube 화면을 표시합니다." : "YouTube 화면을 숨겼습니다.");
-          });
+      function bootstrapApp() {
+        // 저장소 오류가 발생해도 이벤트 연결까지 막히지 않도록 초기화를 분리합니다.
+        try {
+          initSystemStorage();
+        } catch (storageInitError) {
+          console.warn("저장소 초기화 실패를 무시하고 앱을 계속 실행합니다.", storageInitError);
         }
 
-        dom.deckProgressRail.addEventListener("click", (e) => {
-          if (!STATE.isEngineReady || !STATE.playerEngine.getDuration) return;
-          const rect = dom.deckProgressRail.getBoundingClientRect();
-          const pos = (e.clientX - rect.left) / rect.width;
-          const dur = STATE.playerEngine.getDuration();
-          if (dur) STATE.playerEngine.seekTo(dur * pos, true);
-        });
+        // 재생 버튼 이벤트는 저장소 상태와 관계없이 항상 연결합니다.
+        initializeEvents();
+        renderHomeFeeds();
 
-        dom.deckVolume.addEventListener("input", (e) => {
-          if (STATE.isEngineReady && STATE.playerEngine.setVolume) {
-            STATE.playerEngine.setVolume(e.target.value);
-          }
-        });
-      }
-
-      function initYouTubeEngine() {
-        const tag = document.createElement("script");
+        const tag = document.createElement('script');
         tag.src = "https://www.youtube.com/iframe_api";
-        const firstScriptTag = document.getElementsByTagName("script")[0];
+        const firstScriptTag = document.getElementsByTagName('script')[0];
         firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
-
-        window.onYouTubeIframeAPIReady = function() {
-          STATE.playerEngine = new YT.Player("youtube-iframe-hardware-engine", {
-            height: "112",
-            width: "200",
-            playerVars: {
-              autoplay: 1,
-              controls: 1,
-              modestbranding: 1,
-              rel: 0,
-              playsinline: 1
-            },
-            events: {
-              onReady: function() {
-                STATE.isEngineReady = true;
-                dom.deckPlayBtn.addEventListener("click", () => {
-                  const s = STATE.playerEngine.getPlayerState();
-                  if (s === YT.PlayerState.PLAYING) {
-                    STATE.playerEngine.pauseVideo();
-                  } else {
-                    STATE.playerEngine.playVideo();
-                  }
-                });
-              },
-              onStateChange: function(evt) {
-                if (evt.data === YT.PlayerState.PLAYING) {
-                  dom.deckPlayIcon.innerHTML = `<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>`;
-                } else {
-                  dom.deckPlayIcon.innerHTML = `<path d="M8 5v14l11-7z"/>`;
-                }
-                if (evt.data === YT.PlayerState.ENDED) {
-                  skipNextTrack();
-                }
-              }
-            }
-          });
-        };
       }
 
-      window.addEventListener("DOMContentLoaded", () => {
-        initSystemStorage();
-        initCoreEventListeners();
-        renderHomeFeeds(false, true);
-        initYouTubeEngine();
-      });
-
+      bootstrapApp();
     })();
   </script>
 </body>
