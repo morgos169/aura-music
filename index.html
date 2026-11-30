@@ -2,8 +2,21 @@
 <html lang="ko" data-theme="dark" data-accent="crimson">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Aura Music — YouTube Playlist Player</title>
+
+  <!-- PWA 메타 태그 -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#030303">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Aura Music">
+  <meta name="application-name" content="Aura Music">
+  <meta name="msapplication-TileColor" content="#030303">
+  <!-- Apple Touch Icon (SVG 인라인 data URI) -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='24' fill='%23030303'/%3E%3Ccircle cx='96' cy='96' r='70' fill='%23ff0033'/%3E%3Cpath d='M80 68v56l44-28z' fill='white'/%3E%3C/svg%3E">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
@@ -1098,6 +1111,11 @@
       cursor: pointer;
       flex-shrink: 0;
     }
+    .slider:before {
+      position: absolute; content: ""; height: 16px; width: 16px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%;
+    }
+    .switch input:checked + .slider { background-color: var(--accent); }
+    .switch input:checked + .slider:before { transform: translateX(16px); }
   </style>
 </head>
 <body>
@@ -1113,7 +1131,9 @@
         <button type="button" class="nav-item active" data-target="pane-home">홈</button>
         <button type="button" class="nav-item" data-target="pane-search">검색</button>
         <button type="button" class="nav-item" data-target="pane-top100">차트 (Top 100)</button>
-        <button type="button" class="nav-item" data-target="pane-library">보관함 및 설정</button>
+        <button type="button" class="nav-item" data-target="pane-library">보관함</button>
+        <button type="button" class="nav-item" data-target="pane-settings">설정</button>
+        <button type="button" class="nav-item" data-target="pane-effects">음향 효과</button>
       </nav>
     </aside>
 
@@ -1175,7 +1195,7 @@
         </section>
 
         <section class="view-pane" id="pane-library">
-          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:2rem;">
+          <div style="display:grid; grid-template-columns: 1fr; gap:2rem;">
             <div>
               <h2 class="shelf-title" style="margin-bottom:1rem;">좋아요 한 음악</h2>
               <div class="track-list-table" id="library-liked-target" style="margin-bottom:2rem;"></div>
@@ -1189,9 +1209,29 @@
               </div>
               <div id="library-playlists-container"></div>
             </div>
+          </div>
+        </section>
 
+        <section class="view-pane" id="pane-settings">
+          <div style="display:grid; grid-template-columns: 1fr; gap:2rem;">
             <div>
               <h2 class="shelf-title" style="margin-bottom:1rem;">시스템 환경설정</h2>
+
+              <!-- PWA 앱 설치 버튼 (모바일에서만 표시) -->
+              <div id="pwa-install-section" style="background: linear-gradient(135deg, #1a0a0a, #0d0d1a); border: 1px solid rgba(255,0,51,0.3); padding:1.5rem; border-radius:8px; margin-bottom:1.5rem; display:none;">
+                <div style="display:flex; align-items:center; gap:1rem; margin-bottom:1rem;">
+                  <div style="width:48px; height:48px; background:var(--accent-gradient); border-radius:12px; display:grid; place-items:center; font-size:1.5rem; flex-shrink:0;">🎵</div>
+                  <div>
+                    <p style="font-size:1rem; font-weight:700; margin-bottom:0.2rem;">앱으로 다운받기</p>
+                    <p style="font-size:0.8rem; color:var(--text-muted);">홈 화면에 추가하면 앱처럼 사용할 수 있습니다.</p>
+                  </div>
+                </div>
+                <button type="button" id="pwa-install-btn" style="width:100%; background:var(--accent-gradient); color:#fff; border:none; padding:0.85rem 1.5rem; border-radius:8px; font-size:1rem; font-weight:700; cursor:pointer; letter-spacing:0.02em;">
+                  📲 홈 화면에 앱 추가
+                </button>
+                <p id="pwa-install-hint" style="font-size:0.75rem; color:var(--text-muted); margin-top:0.75rem; text-align:center; display:none;"></p>
+              </div>
+
               <div style="background:#151515; padding:1.5rem; border-radius:8px;">
                 <p style="font-size:0.9rem; font-weight:600; margin-bottom:0.5rem;">YouTube Data API v3 Key 인증</p>
                 <div style="display:flex; gap:0.5rem; margin-bottom:1rem;">
@@ -1209,9 +1249,55 @@
               </div>
             </div>
 
-            <div class="library-legal-footer" style="margin-top:2rem; padding:1.25rem 1.5rem; border-top:1px solid var(--border); text-align:center;">
+            <div class="library-legal-footer" style="margin-top:1rem; padding:1.25rem 1.5rem; border-top:1px solid var(--border); text-align:center;">
               <p style="font-size:0.85rem; color:var(--text); font-weight:500; margin-bottom:0.4rem;">이 프로그램은 Premium 오디오 프로그램이 아닙니다.</p>
               <p style="font-size:0.75rem; color:var(--text-muted);">YouTube API의 도움을 받았습니다.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="view-pane" id="pane-effects">
+          <h2 class="shelf-title" style="margin-bottom:1rem;">음향 효과 제어</h2>
+          <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:2rem;">(YouTube 임베드 정책상 일부 효과는 브라우저에 따라 제한될 수 있습니다. 로컬스토리지에 설정이 자동 저장됩니다.)</p>
+          
+          <div style="background:#151515; padding:1.5rem; border-radius:8px; margin-bottom:1.5rem; max-width:600px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+              <div>
+                <h3 style="font-size:1.05rem; font-weight:600; margin-bottom:0.3rem;">웅장함 (Grand Loudness & Bass)</h3>
+                <p style="font-size:0.8rem; color:#aaa;">이중음 없이 소리를 시원하게 증폭시키고 깊은 저역 공명으로 웅장함을 더합니다.</p>
+              </div>
+              <label class="switch" style="position:relative; display:inline-block; width:40px; height:24px;">
+                <input type="checkbox" id="effect-grand-toggle" style="opacity:0; width:0; height:0;">
+                <span class="slider" style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background-color:#333; transition:.4s; border-radius:24px;"></span>
+              </label>
+            </div>
+            <input type="range" id="effect-grand-slider" min="0" max="100" value="50" style="width:100%;" disabled>
+          </div>
+
+          <div style="background:#151515; padding:1.5rem; border-radius:8px; margin-bottom:1.5rem; max-width:600px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+              <div>
+                <h3 style="font-size:1.05rem; font-weight:600; margin-bottom:0.3rem;">에코 (Echo Reverb)</h3>
+                <p style="font-size:0.8rem; color:#aaa;">콘서트홀에 있는 것처럼 소리가 울리는 에코 효과를 줍니다.</p>
+              </div>
+              <label class="switch" style="position:relative; display:inline-block; width:40px; height:24px;">
+                <input type="checkbox" id="effect-echo-toggle" style="opacity:0; width:0; height:0;">
+                <span class="slider" style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background-color:#333; transition:.4s; border-radius:24px;"></span>
+              </label>
+            </div>
+            <input type="range" id="effect-echo-slider" min="0" max="100" value="30" style="width:100%;" disabled>
+          </div>
+
+          <div style="background:#151515; padding:1.5rem; border-radius:8px; max-width:600px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+              <div>
+                <h3 style="font-size:1.05rem; font-weight:600; margin-bottom:0.3rem;">입체 음향 (3D Spatial)</h3>
+                <p style="font-size:0.8rem; color:#aaa;">소리가 공간을 맴도는 듯한 다이나믹한 입체 음향 효과.</p>
+              </div>
+              <label class="switch" style="position:relative; display:inline-block; width:40px; height:24px;">
+                <input type="checkbox" id="effect-3d-toggle" style="opacity:0; width:0; height:0;">
+                <span class="slider" style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background-color:#333; transition:.4s; border-radius:24px;"></span>
+              </label>
             </div>
           </div>
         </section>
@@ -1317,6 +1403,9 @@
 
   <div id="youtube-visible-player-wrap" title="YouTube 플레이어">
     <div id="youtube-iframe-hardware-engine"></div>
+    <div id="youtube-iframe-aux-echo1" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;"></div>
+    <div id="youtube-iframe-aux-echo2" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;"></div>
+    <div id="youtube-iframe-aux-echo3" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;"></div>
   </div>
 
   <script>
@@ -1369,6 +1458,7 @@
         currentQueueIndex: -1,
         isEngineReady: false,
         playerEngine: null,
+        auxEcho: [],
         tickerTimer: null,
         currentMood: "all",
         repeatMode: "none",
@@ -1471,9 +1561,17 @@
         viewContentPane: document.querySelector(".view-content-pane")
       };
 
+      function decodeHtmlEntities(str) {
+        if (!str) return "";
+        const txt = document.createElement("textarea");
+        txt.innerHTML = str;
+        return txt.value;
+      }
+
       function cleanTrackTitle(title) {
         if (!title) return "";
-        return title
+        const decoded = decodeHtmlEntities(title);
+        return decoded
           .replace(/\[오피셜\]|\[MV\]|\[Music Video\]|오피셜|뮤직비디오/gi, "")
           .replace(/\(Official Video\)|\(Official Audio\)|\(MV\)|\(Audio\)/gi, "")
           .replace(/Official\s(Music\sVideo|Video|Audio|Lyric\sVideo)/gi, "")
@@ -1483,10 +1581,182 @@
 
       function cleanArtistName(artist) {
         if (!artist) return "";
-        return artist
+        const decoded = decodeHtmlEntities(artist);
+        return decoded
           .replace(/ - Topic$/i, "")
           .replace(/Official/i, "")
           .trim();
+      }
+
+      function parseIsoDuration(durationStr) {
+        if (!durationStr) return 0;
+        const match = durationStr.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+        if (!match) return 0;
+        const hours = parseInt(match[1] || "0", 10);
+        const minutes = parseInt(match[2] || "0", 10);
+        const seconds = parseInt(match[3] || "0", 10);
+        return hours * 3600 + minutes * 60 + seconds;
+      }
+
+      function isExcludedNonMusicOrShorts(item, durationSec, query) {
+        const q = (query || "").toLowerCase();
+        const rawTitle = (item.rawTitle || item.title || "").toLowerCase();
+        const cleanTitle = (item.title || "").toLowerCase();
+        const channel = (item.channelTitle || "").toLowerCase();
+        const categoryId = String(item.categoryId || "");
+
+        const isQueryException = (regex) => regex.test(q);
+
+        // 1. YouTube Shorts 및 숏폼 / 티저 차단
+        // 1-1. 재생시간 검사: 65초 이하 영상은 100% 쇼츠 / 티저 / 숏폼 클립 -> 완전 제외
+        if (durationSec > 0 && durationSec <= 65) {
+          return { excluded: true, reason: "shorts_duration" };
+        }
+
+        // 1-2. 쇼츠 관련 키워드 및 태그 차단
+        const shortsPattern = /#shorts?\b|#쇼츠|\[shorts?\]|\(shorts?\)|쇼츠\s*영상|\bshorts\b/i;
+        if (shortsPattern.test(rawTitle) && !isQueryException(shortsPattern)) {
+          return { excluded: true, reason: "shorts_tag" };
+        }
+
+        // 1-3. 티저 / 예고편 / 맛보기 (완곡이 아니므로 차단)
+        const teaserPattern = /\b(teaser|trailer)\b|티저|트레일러|하이라이트\s*메들리|highlight\s*medley/i;
+        if (teaserPattern.test(rawTitle) && !isQueryException(teaserPattern)) {
+          return { excluded: true, reason: "teaser" };
+        }
+
+        // 2. 비음악 유튜브 카테고리 (20: 게임, 23: 코미디, 25: 뉴스, 26: 하우투, 27: 교육 등)
+        const nonMusicCategories = ["20", "23", "25", "26", "27", "28", "17", "15", "2"];
+        if (nonMusicCategories.includes(categoryId)) {
+          return { excluded: true, reason: "non_music_category" };
+        }
+
+        // 3. 일반 비음악 영상 (예능, 토크쇼, 브이로그, 인터뷰, 뉴스, 잡담, 게임, 댄스연습 등)
+        const nonMusicTextPatterns = [
+          /브이로그|\bvlog\b|일상\s*vlog|출국길|입국길|공항패션|팬사인회|팬싸\s*직캠|퇴근길|출근길/i,
+          /비하인드|\bbehind\b|메이킹\s*필름|\bmaking\b|자컨|자체\s*콘텐츠|녹화현장|기자회견|인터뷰|\binterview\b/i,
+          /다시보기|풀버전|풀영상|\bfull\s*ver|\bepisode\s*\d+|\d+화\s*풀|\d+회\s*풀/i,
+          /\breaction\b|리액션|\breview\b|후기|솔직\s*리뷰/i,
+          /\bmukbang\b|먹방|쿡방|\bgameplay\b|\bplaythrough\b|게임\s*방송/i,
+          /\bnews\b|뉴스|보도|특종|사건사고|다큐멘터리|\bdocumentary\b/i,
+          /\btutorial\b|강좌|튜토리얼|메이크업|화장법|배우기|코드악보|타브악보/i,
+          /dance\s*cover|커버\s*댄스|안무\s*연습|dance\s*practice/i
+        ];
+
+        for (const pattern of nonMusicTextPatterns) {
+          if (pattern.test(rawTitle) && !isQueryException(pattern)) {
+            return { excluded: true, reason: "non_music_keyword" };
+          }
+        }
+
+        // 4. 초장시간 영상 필터링 (30분 이상인 경우)
+        const playlistQuery = /모음|플레이리스트|playlist|플리|1시간|연속듣기/i;
+        if (durationSec > 1800 && !playlistQuery.test(q)) {
+          return { excluded: true, reason: "too_long_compilation" };
+        }
+
+        return { excluded: false };
+      }
+
+      function isNoiseTrack(rawTitle, query) {
+        const q = (query || "").toLowerCase();
+        const raw = (rawTitle || "").toLowerCase();
+        const noisePatterns = [
+          /1시간|1\s*hour|10시간|연속재생/i,
+          /playlist|플레이리스트|플리|모음/i,
+          /reaction|리액션|반응/i,
+          /직캠|fancam|stage\s*mix|교차편집/i,
+          /mr제거|karaoke|노래방|금영|태진/i,
+          /speed\s*up|배속|slowed/i,
+          /cover|커버/i
+        ];
+        for (const pattern of noisePatterns) {
+          if (pattern.test(raw) && !pattern.test(q)) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function isOfficialMusicTrack(rawTitle, channelTitle) {
+        const raw = (rawTitle || "").toLowerCase();
+        const channel = (channelTitle || "").toLowerCase();
+        const officialChannel = /- topic$/i.test(channel) || 
+                                /official|원더케이|1thek|stone music|smtown|jyp|hybe|카카오엔터|지니뮤직|워너뮤직/i.test(channel);
+        const officialTitle = /official\s*(music\s*video|m\/?v|audio|video|lyric\s*video)|오피셜|뮤직비디오|\[mv\]|\(mv\)|provided to youtube/i.test(raw);
+        return officialChannel || officialTitle;
+      }
+
+      function calculateTrackMatchScore(rawTitle, cleanTitle, channelTitle, query) {
+        if (!query) return 0;
+        const q = query.trim().toLowerCase();
+        const qCompact = q.replace(/[\s\-_.,'"!?:;~()[\]{}]+/g, "");
+        const qWords = q.split(/[\s\-_.,'"!?:;~()[\]{}]+/).filter(w => w.length > 0);
+
+        const raw = (rawTitle || "").toLowerCase();
+        const clean = (cleanTitle || "").toLowerCase();
+        const cleanCompact = clean.replace(/[\s\-_.,'"!?:;~()[\]{}]+/g, "");
+        const channel = (channelTitle || "").toLowerCase();
+        const channelCompact = channel.replace(/[\s\-_.,'"!?:;~()[\]{}]+/g, "");
+        const fullText = `${clean} ${channel} ${raw}`;
+
+        let score = 0;
+        if (clean === q || cleanCompact === qCompact) score += 1200;
+        else if (clean.startsWith(q) || cleanCompact.startsWith(qCompact)) score += 800;
+        else if (clean.includes(q) || cleanCompact.includes(qCompact)) score += 600;
+
+        if (qWords.length > 0) {
+          const matched = qWords.filter(w => fullText.includes(w));
+          const ratio = matched.length / qWords.length;
+          score += Math.round(ratio * 500);
+          if (ratio === 1) score += 250;
+        }
+
+        if (channel === q || channelCompact === qCompact) score += 350;
+        else if (channel.includes(q) || channelCompact.includes(qCompact)) score += 200;
+
+        if (cleanCompact.length > 0) {
+          const diff = Math.abs(cleanCompact.length - qCompact.length);
+          score -= Math.min(diff * 2, 80);
+        }
+        return score;
+      }
+
+      function rankTracksByTier(tracks, query) {
+        const q = (query || "").trim().toLowerCase();
+        const qCompact = q.replace(/[\s\-_.,'"!?:;~()[\]{}]+/g, "");
+
+        const scoredTracks = tracks.map(track => {
+          const raw = track.rawTitle || track.title || "";
+          const clean = track.title || "";
+          const channel = track.channelTitle || "";
+
+          const matchScore = calculateTrackMatchScore(raw, clean, channel, query);
+          const isNoise = isNoiseTrack(raw, query);
+          const isOfficial = isOfficialMusicTrack(raw, channel);
+
+          const fullCompact = `${clean} ${channel} ${raw}`.toLowerCase().replace(/[\s\-_.,'"!?:;~()[\]{}]+/g, "");
+          const hasMatch = matchScore >= 400 || (qCompact && fullCompact.includes(qCompact));
+
+          let tier = 3;
+          if (isNoise) {
+            tier = 4; // 최하순위: 노이즈 영상 (리액션, 1시간 재생 등)
+          } else if (hasMatch && isOfficial) {
+            tier = 1; // 1순위: [음악 위주] 검색어와 일치하는 공식 음원 / MV
+          } else if (hasMatch) {
+            tier = 2; // 2순위: [누락 방지] 공식 표기는 없지만 검색어와 일치하는 일반 원곡/영상
+                      // -> 만약 1순위(공식 음원)가 없으면 이 2순위가 자동으로 최상단(1위) 등극!
+          } else {
+            tier = 3; // 3순위: 단순 관련 영상
+          }
+
+          return { ...track, tier, matchScore };
+        });
+
+        return scoredTracks.sort((a, b) => {
+          if (a.tier !== b.tier) return a.tier - b.tier;
+          return b.matchScore - a.matchScore;
+        });
       }
 
       function triggerToast(msg) {
@@ -1558,15 +1828,65 @@
         if (!STATE.apiKey) {
           throw new Error("YouTube Data API 키가 필요합니다. 보관함 및 설정에서 API Key를 저장해 주세요.");
         }
-        const q = `${artist || ""} ${title || ""} official audio`.trim();
-        const data = await callYoutubeApi("search", {
-          part: "snippet",
-          q,
-          type: "video",
-          videoCategoryId: "10",
-          maxResults: "1"
-        });
-        const videoId = data?.items?.[0]?.id?.videoId;
+        const targetQuery = `${artist || ""} ${title || ""}`.trim();
+        let items = [];
+
+        try {
+          const data = await callYoutubeApi("search", {
+            part: "snippet",
+            q: targetQuery,
+            type: "video",
+            maxResults: "10"
+          });
+          items = data?.items || [];
+        } catch (e) {
+          items = [];
+        }
+
+        if (!items.length) {
+          throw new Error("YouTube에서 곡을 찾을 수 없습니다.");
+        }
+
+        const videoIds = items.map(item => item.id?.videoId).filter(Boolean);
+        let detailsMap = {};
+        if (videoIds.length > 0) {
+          try {
+            const detailsData = await callYoutubeApi("videos", {
+              part: "contentDetails,snippet",
+              id: videoIds.join(",")
+            });
+            (detailsData.items || []).forEach(v => {
+              detailsMap[v.id] = {
+                durationSec: parseIsoDuration(v.contentDetails?.duration),
+                categoryId: v.snippet?.categoryId || ""
+              };
+            });
+          } catch (e) {}
+        }
+
+        const candidateTracks = items.map(item => {
+          const rawTitle = decodeHtmlEntities(item.snippet.title);
+          const detail = detailsMap[item.id?.videoId] || {};
+          return {
+            id: item.id.videoId,
+            title: cleanTrackTitle(rawTitle),
+            rawTitle: rawTitle,
+            channelTitle: decodeHtmlEntities(item.snippet.channelTitle),
+            durationSec: detail.durationSec || 0,
+            categoryId: detail.categoryId || ""
+          };
+        }).filter(t => !isExcludedNonMusicOrShorts(t, t.durationSec, targetQuery).excluded);
+
+        const pool = candidateTracks.length > 0 ? candidateTracks : items.map(i => ({
+          id: i.id.videoId,
+          title: cleanTrackTitle(decodeHtmlEntities(i.snippet.title)),
+          rawTitle: decodeHtmlEntities(i.snippet.title),
+          channelTitle: decodeHtmlEntities(i.snippet.channelTitle)
+        }));
+
+        // 1순위: 공식 음원/MV, 없으면 2순위: 누락 방지 일반 원곡이 최상단 선택
+        const ranked = rankTracksByTier(pool, targetQuery);
+        const videoId = ranked[0]?.id;
         if (!videoId) throw new Error("YouTube에서 곡을 찾을 수 없습니다.");
         return videoId;
       }
@@ -1825,26 +2145,66 @@
             t.title.toLowerCase().includes(query.toLowerCase()) || 
             t.channelTitle.toLowerCase().includes(query.toLowerCase())
           );
+          const ranked = rankTracksByTier(matched, query);
           dom.searchTitle.textContent = `"${query}" 검색 결과 (데모 데이터)`;
-          STATE.currentSearchTracks = matched;
+          STATE.currentSearchTracks = ranked;
           renderSearchResults();
           STATE.isSearching = false;
           return;
         }
 
         try {
-          const optimizationQuery = `${query} official audio topic`;
-          const params = { part: "snippet", q: optimizationQuery, type: "video", videoCategoryId: "10", maxResults: "50" };
+          const params = { part: "snippet", q: query, type: "video", maxResults: "50" };
           if (isLoadMore && STATE.searchNextPageToken) params.pageToken = STATE.searchNextPageToken;
 
           const data = await callYoutubeApi("search", params);
           STATE.searchNextPageToken = data.nextPageToken || "";
 
-          const dynamicTracks = data.items.map(item => ({
-            id: item.id.videoId, title: cleanTrackTitle(item.snippet.title), channelTitle: item.snippet.channelTitle
-          })).filter(t => t.id);
+          // 비디오 ID들을 일괄 조회하여 재생시간(contentDetails.duration) 및 카테고리(snippet.categoryId) 확보
+          const videoIds = (data.items || []).map(item => item.id?.videoId).filter(Boolean);
+          let detailsMap = {};
+          if (videoIds.length > 0) {
+            try {
+              const detailsData = await callYoutubeApi("videos", {
+                part: "contentDetails,snippet",
+                id: videoIds.join(",")
+              });
+              (detailsData.items || []).forEach(v => {
+                detailsMap[v.id] = {
+                  durationSec: parseIsoDuration(v.contentDetails?.duration),
+                  categoryId: v.snippet?.categoryId || ""
+                };
+              });
+            } catch (err) {
+              console.warn("비디오 상세 정보 로드 실패 (텍스트 필터로 대체 진행):", err);
+            }
+          }
 
-          STATE.currentSearchTracks.push(...dynamicTracks);
+          // 쇼츠 및 일반 비음악 영상(예능, 브이로그, 인터뷰, 튜토리얼 등) 원천 차단 필터링
+          const dynamicTracks = (data.items || []).map(item => {
+            const rawTitle = decodeHtmlEntities(item.snippet.title);
+            const detail = detailsMap[item.id?.videoId] || {};
+            return {
+              id: item.id.videoId,
+              title: cleanTrackTitle(rawTitle),
+              rawTitle: rawTitle,
+              channelTitle: decodeHtmlEntities(item.snippet.channelTitle),
+              durationSec: detail.durationSec || 0,
+              categoryId: detail.categoryId || ""
+            };
+          }).filter(t => t.id && !isExcludedNonMusicOrShorts(t, t.durationSec, query).excluded);
+
+          // Tier 기반 계층 랭킹 적용:
+          // 1순위: [음악 위주] 검색어와 일치하는 공식 음원/MV
+          // 2순위: [누락 방지] 1순위(공식 음원)가 없을 때, 검색어와 일치하는 일반 원곡 영상이 자동으로 최상단(1위) 등극!
+          // 최하순위: 노이즈 영상 (리액션, 1시간 재생 등)
+          const rankedTracks = rankTracksByTier(dynamicTracks, query);
+
+          if (!isLoadMore) {
+            STATE.currentSearchTracks = rankedTracks;
+          } else {
+            STATE.currentSearchTracks.push(...rankedTracks);
+          }
           renderSearchResults();
 
           if (STATE.searchNextPageToken) {
@@ -1921,7 +2281,7 @@
 
         if (STATE.apiKey) {
           try {
-            const params = { part: "snippet", q: searchQueryStr, type: "video", videoCategoryId: "10", maxResults: "40" };
+            const params = { part: "snippet", q: searchQueryStr, type: "video", maxResults: "40" };
             if (isLoadMore && STATE.homeNextPageToken) params.pageToken = STATE.homeNextPageToken;
 
             const data = await callYoutubeApi("search", params);
@@ -1929,9 +2289,15 @@
 
             STATE.homeNextPageToken = data.nextPageToken || "";
 
-            const parsed = (data.items || []).map(item => ({
-              id: item.id.videoId, title: cleanTrackTitle(item.snippet.title), channelTitle: item.snippet.channelTitle
-            })).filter(t => t.id);
+            const parsed = (data.items || []).map(item => {
+              const rawTitle = decodeHtmlEntities(item.snippet.title);
+              return {
+                id: item.id.videoId,
+                title: cleanTrackTitle(rawTitle),
+                rawTitle: rawTitle,
+                channelTitle: decodeHtmlEntities(item.snippet.channelTitle)
+              };
+            }).filter(t => t.id && !isExcludedNonMusicOrShorts(t, 0, searchQueryStr).excluded);
             
             if (parsed.length > 0) {
               if (!isLoadMore) {
@@ -2286,22 +2652,42 @@
           try { navigator.mediaSession.setActionHandler(action, handler); } catch (e) {}
         };
         registerMediaAction('play', () => {
-          if (STATE.isEngineReady && STATE.playerEngine) STATE.playerEngine.playVideo();
+          if (STATE.isEngineReady && STATE.playerEngine) {
+            STATE.playerEngine.playVideo();
+            navigator.mediaSession.playbackState = 'playing';
+          }
         });
         registerMediaAction('pause', () => {
-          if (STATE.isEngineReady && STATE.playerEngine) STATE.playerEngine.pauseVideo();
+          if (STATE.isEngineReady && STATE.playerEngine) {
+            STATE.playerEngine.pauseVideo();
+            navigator.mediaSession.playbackState = 'paused';
+          }
         });
         registerMediaAction('previoustrack', () => skipPrevTrack());
         registerMediaAction('nexttrack', () => skipNextTrack());
-        registerMediaAction('seekbackward', () => {
+        registerMediaAction('seekbackward', (details) => {
           if (STATE.isEngineReady && STATE.playerEngine) {
-            STATE.playerEngine.seekTo(Math.max(0, STATE.playerEngine.getCurrentTime() - 10), true);
+            const offset = details?.seekOffset ?? 10;
+            STATE.playerEngine.seekTo(Math.max(0, STATE.playerEngine.getCurrentTime() - offset), true);
           }
         });
-        registerMediaAction('seekforward', () => {
+        registerMediaAction('seekforward', (details) => {
           if (STATE.isEngineReady && STATE.playerEngine) {
+            const offset = details?.seekOffset ?? 10;
             const dur = STATE.playerEngine.getDuration();
-            STATE.playerEngine.seekTo(Math.min(dur || Infinity, STATE.playerEngine.getCurrentTime() + 10), true);
+            STATE.playerEngine.seekTo(Math.min(dur || Infinity, STATE.playerEngine.getCurrentTime() + offset), true);
+          }
+        });
+        // seekto: 잠금화면 프로그레스바를 직접 드래그했을 때
+        registerMediaAction('seekto', (details) => {
+          if (STATE.isEngineReady && STATE.playerEngine && details?.seekTime != null) {
+            STATE.playerEngine.seekTo(details.seekTime, true);
+          }
+        });
+        registerMediaAction('stop', () => {
+          if (STATE.isEngineReady && STATE.playerEngine) {
+            STATE.playerEngine.stopVideo();
+            navigator.mediaSession.playbackState = 'none';
           }
         });
       }
@@ -2349,6 +2735,9 @@
 
         if (STATE.isEngineReady) {
           STATE.playerEngine.loadVideoById(ytVideoId);
+          if (STATE.auxEcho) {
+            STATE.auxEcho.forEach(p => { if (p.loadVideoById) { p.loadVideoById(ytVideoId); p.pauseVideo(); } });
+          }
           STATE.playerEngine.playVideo();
         }
 
@@ -2367,16 +2756,33 @@
         startTimelineTracker();
 
         if ('mediaSession' in navigator) {
+          // 더 큰 썸네일 사이즈를 모두 제공해 잠금화면/알림창에 커버아트가 선명하게 표시됨
+          const thumbBase = track.albumArt || `https://i.ytimg.com/vi/${ytVideoId}`;
           navigator.mediaSession.metadata = new MediaMetadata({
             title: track.title,
             artist: track.artist || track.channelTitle || 'Aura Music',
             album: 'Aura Music',
             artwork: [
-              { src: track.albumArt || `https://i.ytimg.com/vi/${ytVideoId}/mqdefault.jpg`, sizes: '320x180', type: 'image/jpeg' },
-              { src: track.albumArt || `https://i.ytimg.com/vi/${ytVideoId}/hqdefault.jpg`, sizes: '480x360', type: 'image/jpeg' }
+              { src: `${thumbBase}/default.jpg`,   sizes: '120x90',  type: 'image/jpeg' },
+              { src: `${thumbBase}/mqdefault.jpg`, sizes: '320x180', type: 'image/jpeg' },
+              { src: `${thumbBase}/hqdefault.jpg`, sizes: '480x360', type: 'image/jpeg' },
+              { src: `${thumbBase}/sddefault.jpg`, sizes: '640x480', type: 'image/jpeg' },
+              { src: `${thumbBase}/maxresdefault.jpg`, sizes: '1280x720', type: 'image/jpeg' }
             ]
           });
+          navigator.mediaSession.playbackState = 'playing';
           setupMediaSessionActions();
+          // 재생 위치 정보 (잠금화면 프로그레스바)
+          try {
+            const dur = STATE.playerEngine?.getDuration?.() || 0;
+            if (dur > 0) {
+              navigator.mediaSession.setPositionState({
+                duration: dur,
+                playbackRate: 1,
+                position: STATE.playerEngine?.getCurrentTime?.() || 0
+              });
+            }
+          } catch (e) {}
         }
       }
 
@@ -2393,6 +2799,53 @@
           const pct = dur ? (cur / dur) * 100 : 0;
           dom.deckProgressFill.style.width = `${pct}%`;
           if (window.updateAlbumArtModalPlayback) window.updateAlbumArtModalPlayback(cur, dur, pct);
+
+          // 미디어 세션 프로그레스바 갱신 (잠금화면/알림창 타임라인)
+          if ('mediaSession' in navigator && dur > 0) {
+            try {
+              navigator.mediaSession.setPositionState({
+                duration: dur,
+                playbackRate: STATE.playerEngine.getPlaybackRate?.() || 1,
+                position: Math.min(cur, dur)
+              });
+            } catch (e) {}
+          }
+
+          // Sync effects
+          if (STATE.playerEngine.getPlayerState && STATE.playerEngine.getPlayerState() === 1) { // PLAYING
+             const isGrand = localStorage.getItem('aura_effect_grand_active') === '1';
+             const isEcho = localStorage.getItem('aura_effect_echo_active') === '1';
+             
+             // 웅장함: 메인 플레이어 볼륨을 대폭 증폭 (이중음 없음)
+             if (isGrand) {
+               const sliderVol = parseInt(dom.deckVolume.value, 10);
+               const grandVal = parseInt(localStorage.getItem('aura_effect_grand_val') || '50', 10);
+               // grandVal 0→1.0x, 50→2.0x, 100→3.0x
+               const boostMultiplier = 1.0 + (grandVal / 50) * 1.0;
+               STATE.playerEngine.setVolume(Math.min(100, Math.round(sliderVol * boostMultiplier)));
+             }
+
+             if (STATE.auxEcho) {
+               let echoVal = parseInt(localStorage.getItem('aura_effect_echo_val') || '30', 10);
+               let echoMultiplier = echoVal / 50;
+               const echoDelays = [0.25, 0.5, 0.75];
+               const echoVols = [0.5, 0.25, 0.1];
+               STATE.auxEcho.forEach((p, i) => {
+                 if (!p.playVideo) return;
+                 if (isEcho) {
+                   if (p.getPlayerState() !== 1) p.playVideo();
+                   const echoTarget = Math.max(0, cur - echoDelays[i]);
+                   const echoDiff = Math.abs(p.getCurrentTime() - echoTarget);
+                   if (echoDiff > 0.15) p.seekTo(echoTarget);
+                   p.setVolume(Math.min(100, STATE.playerEngine.getVolume() * echoVols[i] * echoMultiplier));
+                 } else {
+                   if (p.pauseVideo) p.pauseVideo();
+                 }
+               });
+             }
+          } else {
+             if (STATE.auxEcho) STATE.auxEcho.forEach(p => { if (p.pauseVideo) p.pauseVideo(); });
+          }
         }, 500);
       }
 
@@ -2819,10 +3272,25 @@
         });
 
         dom.deckVolume.addEventListener("input", (e) => {
-          const value = e.target.value;
+          const value = parseInt(e.target.value, 10);
           const albumArtVolume = document.getElementById('album-art-volume-slider');
           if (albumArtVolume) albumArtVolume.value = value;
-          if (STATE.isEngineReady) STATE.playerEngine.setVolume(value);
+          if (STATE.isEngineReady) {
+            const isGrand = localStorage.getItem('aura_effect_grand_active') === '1';
+            if (isGrand) {
+              const grandVal = parseInt(localStorage.getItem('aura_effect_grand_val') || '50', 10);
+              const boostMultiplier = 1.0 + (grandVal / 50) * 1.0;
+              STATE.playerEngine.setVolume(Math.min(100, Math.round(value * boostMultiplier)));
+            } else {
+              STATE.playerEngine.setVolume(value);
+            }
+            if (STATE.auxEcho) {
+              let echoVal = parseInt(localStorage.getItem('aura_effect_echo_val') || '30', 10);
+              let echoMultiplier = echoVal / 50;
+              const echoVols = [0.5, 0.25, 0.1];
+              STATE.auxEcho.forEach((p, i) => { if (p.setVolume) p.setVolume(Math.min(100, value * echoVols[i] * echoMultiplier)); });
+            }
+          }
         });
 
         dom.deckProgressRail.addEventListener("click", (e) => {
@@ -2897,6 +3365,20 @@
       }
 
       window.onYouTubeIframeAPIReady = function() {
+        const auxOptions = {
+          height: '1px', width: '1px', videoId: '',
+          playerVars: { 'autoplay': 0, 'controls': 0, 'disablekb': 1, 'fs': 0, 'rel': 0 }
+        };
+        STATE.auxGrand = [
+          new YT.Player('youtube-iframe-aux-grand1', auxOptions),
+          new YT.Player('youtube-iframe-aux-grand2', auxOptions)
+        ];
+        STATE.auxEcho = [
+          new YT.Player('youtube-iframe-aux-echo1', auxOptions),
+          new YT.Player('youtube-iframe-aux-echo2', auxOptions),
+          new YT.Player('youtube-iframe-aux-echo3', auxOptions)
+        ];
+
         STATE.playerEngine = new YT.Player('youtube-iframe-hardware-engine', {
           height: '100%', width: '100%',
           videoId: '',
@@ -2924,10 +3406,17 @@
                 dom.deckPlayIcon.innerHTML = `<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>`;
                 if (dom.mobileBgPlay) dom.mobileBgPlay.textContent = "❚❚";
                 if (window.setAlbumArtModalPlayState) window.setAlbumArtModalPlayState(true);
+                // 미디어 세션 재생 상태 동기화 (백그라운드/잠금화면 알림 업데이트)
+                if ('mediaSession' in navigator) {
+                  navigator.mediaSession.playbackState = 'playing';
+                }
               } else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) {
                 dom.deckPlayIcon.innerHTML = `<path d="M8 5v14l11-7z"/>`;
                 if (dom.mobileBgPlay) dom.mobileBgPlay.textContent = "▶";
                 if (window.setAlbumArtModalPlayState) window.setAlbumArtModalPlayState(false);
+                if ('mediaSession' in navigator) {
+                  navigator.mediaSession.playbackState = e.data === YT.PlayerState.PAUSED ? 'paused' : 'none';
+                }
               }
               if (e.data === YT.PlayerState.ENDED) {
                 skipNextTrack();
@@ -2942,6 +3431,91 @@
         });
       };
 
+      function initEffectsPane() {
+        const toggles = ['grand', 'echo', '3d'];
+        window.auraAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        window.auraMasterGain = window.auraAudioCtx.createGain();
+        window.auraMasterGain.connect(window.auraAudioCtx.destination);
+        
+        // This function routes any generic HTMLMediaElement through our global effects
+        window.applyGlobalEffects = function(mediaElement) {
+          try {
+             const source = window.auraAudioCtx.createMediaElementSource(mediaElement);
+             source.connect(window.auraMasterGain);
+          } catch(e) {
+             console.warn("Cannot route this media element due to CORS or already routed:", e);
+          }
+        };
+
+        toggles.forEach(effect => {
+          const toggleEl = document.getElementById(`effect-${effect}-toggle`);
+          const sliderEl = document.getElementById(`effect-${effect}-slider`);
+          if (!toggleEl) return;
+          
+          const savedToggle = localStorage.getItem(`aura_effect_${effect}_active`);
+          const savedValue = localStorage.getItem(`aura_effect_${effect}_val`);
+          
+          if (savedToggle === '1') toggleEl.checked = true;
+          if (sliderEl && savedValue) sliderEl.value = savedValue;
+          
+          if (sliderEl) {
+            sliderEl.disabled = !toggleEl.checked;
+          }
+
+          toggleEl.addEventListener('change', (e) => {
+            localStorage.setItem(`aura_effect_${effect}_active`, e.target.checked ? '1' : '0');
+            if (sliderEl) sliderEl.disabled = !e.target.checked;
+            
+            let koName = effect === 'grand' ? '웅장함' : effect === 'echo' ? '에코' : '입체 음향';
+            
+            if (effect === 'grand') {
+              if (e.target.checked) {
+                window.auraMasterGain.gain.value = 1.5;
+                if (STATE.isEngineReady && STATE.auxGrand && STATE.playerEngine.getPlayerState() === 1) {
+                  STATE.auxGrand.forEach(p => { if (p.playVideo) p.playVideo(); });
+                }
+              } else {
+                window.auraMasterGain.gain.value = 1.0;
+                if (STATE.isEngineReady && STATE.auxGrand) {
+                  STATE.auxGrand.forEach(p => { if (p.pauseVideo) p.pauseVideo(); });
+                }
+              }
+            }
+            if (effect === 'echo') {
+              if (e.target.checked) {
+                if (STATE.isEngineReady && STATE.auxEcho && STATE.playerEngine.getPlayerState() === 1) {
+                  STATE.auxEcho.forEach(p => { if (p.playVideo) p.playVideo(); });
+                }
+              } else {
+                if (STATE.isEngineReady && STATE.auxEcho) {
+                  STATE.auxEcho.forEach(p => { if (p.pauseVideo) p.pauseVideo(); });
+                }
+              }
+            }
+
+            triggerToast(`${koName} 효과가 사이트 전역 모드로 ${e.target.checked ? '켜졌습니다' : '꺼졌습니다'}.`);
+          });
+
+          if (sliderEl) {
+            sliderEl.addEventListener('input', (e) => {
+              localStorage.setItem(`aura_effect_${effect}_val`, e.target.value);
+              if (STATE.isEngineReady && STATE.playerEngine) {
+                const vol = parseInt(dom.deckVolume.value, 10);
+                if (effect === 'grand' && STATE.auxGrand) {
+                  let grandMultiplier = parseInt(e.target.value, 10) / 100;
+                  STATE.auxGrand.forEach(p => { if (p.setVolume) p.setVolume(vol * grandMultiplier); });
+                }
+                if (effect === 'echo' && STATE.auxEcho) {
+                  let echoMultiplier = parseInt(e.target.value, 10) / 50;
+                  const echoVols = [0.5, 0.25, 0.1];
+                  STATE.auxEcho.forEach((p, i) => { if (p.setVolume) p.setVolume(Math.min(100, vol * echoVols[i] * echoMultiplier)); });
+                }
+              }
+            });
+          }
+        });
+      }
+
       function bootstrapApp() {
         // 저장소 오류가 발생해도 이벤트 연결까지 막히지 않도록 초기화를 분리합니다.
         try {
@@ -2952,6 +3526,7 @@
 
         // 재생 버튼 이벤트는 저장소 상태와 관계없이 항상 연결합니다.
         initializeEvents();
+        initEffectsPane();
         renderHomeFeeds();
 
         const tag = document.createElement('script');
@@ -2961,6 +3536,133 @@
       }
 
       bootstrapApp();
+
+      // ─── PWA: Service Worker 등록 ──────────────────────────────────────────
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
+            .then((reg) => {
+              console.log('[Aura PWA] Service Worker 등록 완료:', reg.scope);
+              // 새 버전의 SW가 대기 중이면 즉시 활성화
+              reg.addEventListener('updatefound', () => {
+                const newWorker = reg.installing;
+                if (newWorker) {
+                  newWorker.addEventListener('statechange', () => {
+                    if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                      newWorker.postMessage({ type: 'SKIP_WAITING' });
+                    }
+                  });
+                }
+              });
+            })
+            .catch((err) => console.warn('[Aura PWA] Service Worker 등록 실패:', err));
+        });
+      }
+
+      // ─── PWA: 홈 화면 설치 (beforeinstallprompt) ───────────────────────────
+      let _deferredInstallPrompt = null;
+
+      function initPwaInstallSection() {
+        const section = document.getElementById('pwa-install-section');
+        const installBtn = document.getElementById('pwa-install-btn');
+        const hintEl = document.getElementById('pwa-install-hint');
+        if (!section || !installBtn) return;
+
+        // iOS Safari: 자동 설치 프롬프트 없음 → 수동 안내 텍스트 표시
+        const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+        const isInStandaloneMode = window.matchMedia('(display-mode: standalone)').matches
+          || ('standalone' in window.navigator && window.navigator.standalone);
+
+        if (isInStandaloneMode) {
+          // 이미 앱으로 설치되어 실행 중 → 버튼 숨김
+          section.style.display = 'none';
+          return;
+        }
+
+        // 모바일 기기에서만 섹션 표시
+        const isMobile = /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent)
+          || window.innerWidth <= 768;
+        if (!isMobile) return;
+
+        section.style.display = 'block';
+
+        if (isIos) {
+          // iOS는 beforeinstallprompt 이벤트가 없으므로 수동 안내
+          installBtn.textContent = '📲 홈 화면에 앱 추가 (iOS 안내)';
+          installBtn.addEventListener('click', () => {
+            if (hintEl) {
+              hintEl.style.display = 'block';
+              hintEl.textContent = "Safari 하단의 공유 버튼(□↑)을 탭한 후 '홈 화면에 추가'를 선택하세요.";
+            }
+          });
+        } else if (_deferredInstallPrompt) {
+          // Android Chrome: beforeinstallprompt 이벤트가 이미 캡처된 경우
+          installBtn.addEventListener('click', async () => {
+            if (!_deferredInstallPrompt) return;
+            _deferredInstallPrompt.prompt();
+            const { outcome } = await _deferredInstallPrompt.userChoice;
+            if (outcome === 'accepted') {
+              section.style.display = 'none';
+            }
+            _deferredInstallPrompt = null;
+          });
+        } else {
+          // 아직 beforeinstallprompt 미수신 (약간 기다림)
+          installBtn.textContent = '📲 홈 화면에 앱 추가 준비 중...';
+          installBtn.disabled = true;
+          if (hintEl) {
+            hintEl.style.display = 'block';
+            hintEl.textContent = '잠시 후 버튼이 활성화됩니다. 활성화되지 않으면 브라우저 메뉴 → 홈 화면에 추가를 이용해 주세요.';
+          }
+        }
+      }
+
+      // beforeinstallprompt: 브라우저가 설치 준비 완료 시 발화 (Chrome/Edge Android)
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault(); // 자동 프롬프트 방지 → 버튼 클릭 시 직접 호출
+        _deferredInstallPrompt = e;
+
+        const installBtn = document.getElementById('pwa-install-btn');
+        const section = document.getElementById('pwa-install-section');
+        const hintEl = document.getElementById('pwa-install-hint');
+
+        if (section) section.style.display = 'block';
+
+        if (installBtn && installBtn.disabled) {
+          installBtn.disabled = false;
+          installBtn.textContent = '📲 홈 화면에 앱 추가';
+          if (hintEl) hintEl.style.display = 'none';
+
+          installBtn.addEventListener('click', async () => {
+            if (!_deferredInstallPrompt) return;
+            _deferredInstallPrompt.prompt();
+            const { outcome } = await _deferredInstallPrompt.userChoice;
+            if (outcome === 'accepted') {
+              if (section) section.style.display = 'none';
+            }
+            _deferredInstallPrompt = null;
+          }, { once: true });
+        }
+      });
+
+      // 앱이 설치된 후 → 버튼 숨김
+      window.addEventListener('appinstalled', () => {
+        const section = document.getElementById('pwa-install-section');
+        if (section) section.style.display = 'none';
+        _deferredInstallPrompt = null;
+      });
+
+      // 설정 탭이 열릴 때 설치 섹션 초기화
+      document.addEventListener('DOMContentLoaded', () => {
+        const settingsNav = document.querySelector('[data-target="pane-settings"]');
+        if (settingsNav) {
+          settingsNav.addEventListener('click', () => {
+            setTimeout(initPwaInstallSection, 100);
+          });
+        }
+        // 초기 로드 시에도 한 번 초기화 (모바일에서 직접 설정 탭이 활성일 경우 대비)
+        initPwaInstallSection();
+      });
     })();
   </script>
 </body>
