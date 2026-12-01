@@ -1131,7 +1131,6 @@
       <nav class="nav-menu">
         <button type="button" class="nav-item active" data-target="pane-home">홈</button>
         <button type="button" class="nav-item" data-target="pane-search">검색</button>
-        <button type="button" class="nav-item" data-target="pane-top100">차트 (Top 100)</button>
         <button type="button" class="nav-item" data-target="pane-library">보관함</button>
         <button type="button" class="nav-item" data-target="pane-settings">설정</button>
         <button type="button" class="nav-item" data-target="pane-effects">음향 효과</button>
@@ -1186,15 +1185,6 @@
           </div>
         </section>
 
-        <section class="view-pane" id="pane-top100">
-          <div class="shelf-section">
-            <div class="shelf-header">
-              <h2 class="shelf-title" id="top100-shelf-title">실시간 인기 차트 Top 100</h2>
-            </div>
-            <div class="track-list-table" id="top100-list-target"></div>
-          </div>
-        </section>
-
         <section class="view-pane" id="pane-library">
           <div style="display:grid; grid-template-columns: 1fr; gap:2rem;">
             <div>
@@ -1221,7 +1211,7 @@
               <!-- PWA 앱 설치 버튼 (모바일 접속 시 설정 상단에 표시) -->
               <div id="pwa-install-section" style="background: linear-gradient(135deg, #1a0a0a, #0d0d1a); border: 1px solid rgba(255,0,51,0.35); padding:1.25rem 1.5rem; border-radius:10px; margin-bottom:1.5rem; display:none;">
                 <div style="display:flex; align-items:center; gap:1rem; margin-bottom:1rem;">
-                  <div style="width:48px; height:48px; background:var(--accent-gradient); border-radius:12px; display:grid; place-items:center; font-size:1.5rem; flex-shrink:0;">🎵</div>
+                  <img src="/icon-192.png" alt="Aura Music" style="width:48px; height:48px; border-radius:12px; object-fit:cover; flex-shrink:0;">
                   <div>
                     <p style="font-size:1rem; font-weight:700; margin-bottom:0.2rem;">Aura Music 앱으로 다운받기</p>
                     <p style="font-size:0.8rem; color:var(--text-muted);">앱으로 설치하면 잠금화면 미디어 컨트롤러, 백그라운드 재생 및 자동 다음 곡 재생을 더 안정적으로 사용할 수 있습니다.</p>
@@ -1239,7 +1229,7 @@
                   <input type="password" id="settings-api-key-input" style="flex:1; background:#222; border:1px solid #333; color:#fff; padding:0.5rem; border-radius:4px;" placeholder="API Key 입력">
                   <button type="button" id="settings-save-key-btn" style="background:#fff; color:#000; border:none; padding:0.5rem 1rem; border-radius:4px; font-weight:600; cursor:pointer;">저장</button>
                 </div>
-                <p style="font-size:0.75rem; color:var(--text-muted);">※ Google Cloud에서 YouTube Data API v3를 활성화한 키를 등록하면 검색·차트 재생이 공식 API로 동작합니다. 미등록 시 내장 데모 목록만 사용합니다. 재생은 YouTube IFrame 임베드로만 이루어지며 음원 파일 다운로드는 지원하지 않습니다.</p>
+                <p style="font-size:0.75rem; color:var(--text-muted);">※ Google Cloud에서 YouTube Data API v3를 활성화한 키를 등록하면 검색·추천 재생이 공식 API로 동작합니다. 미등록 시 내장 데모 목록만 사용합니다. 재생은 YouTube IFrame 임베드로만 이루어지며 음원 파일 다운로드는 지원하지 않습니다.</p>
                 <div class="settings-toggle-row">
                   <div>
                     <label for="settings-yt-player-visible">YouTube 화면 표시</label>
@@ -1560,9 +1550,6 @@
         lyricsEditTextarea: document.getElementById("lyrics-edit-textarea"),
         lyricsEditSaveBtn: document.getElementById("lyrics-edit-save-btn"),
         lyricsEditCancelBtn: document.getElementById("lyrics-edit-cancel-btn"),
-
-        top100ListTarget: document.getElementById("top100-list-target"),
-        top100Title: document.getElementById("top100-shelf-title"),
 
         searchPane: document.getElementById("pane-search"),
         searchTitle: document.getElementById("search-shelf-title"),
@@ -2006,118 +1993,6 @@
             </div>
           </div>
         `;
-      }
-
-      function generateMockTop100() {
-        const seed = [
-          { id: "phuiiNCxRMg", title: "Supernova", channelTitle: "aespa" },
-          { id: "ImuWa3SJulY", title: "고민중독 (T.B.H)", channelTitle: "QWER" },
-          { id: "JvY79b0wCH0", title: "Magnetic", channelTitle: "ILLIT" },
-          { id: "9wUKhEgnllc", title: "Hype Boy", channelTitle: "NewJeans" },
-          { id: "TQEukk4O1dU", title: "Love wins all", channelTitle: "IU" },
-          { id: "ivdTn0L5t5U", title: "I AM", channelTitle: "IVE" },
-          { id: "xO1Bv-0Xy0Q", title: "한 페이지가 될 수 있게", channelTitle: "DAY6" }
-        ];
-        
-        let list = [];
-        for (let i = 0; i < 100; i++) {
-          const s = seed[i % seed.length];
-          list.push({ id: s.id, title: s.title, channelTitle: s.channelTitle, rank: i + 1 });
-        }
-        return list;
-      }
-
-      async function fetchAppleChartDirect() {
-        const urls = [
-          "https://rss.marketingtools.apple.com/api/v2/kr/music/most-played/100/songs.json",
-          "https://rss.applemarketingtools.com/api/v2/kr/music/most-played/100/songs.json",
-          "https://rss.marketingtools.apple.com/api/v2/us/music/most-played/100/songs.json"
-        ];
-        for (const url of urls) {
-          try {
-            const res = await fetch(url);
-            if (!res.ok) continue;
-            const payload = await res.json();
-            const results = payload?.feed?.results;
-            if (!Array.isArray(results) || !results.length) continue;
-            return results.map((item, index) => {
-              let albumArt = item.artworkUrl100 || "";
-              if (albumArt) albumArt = albumArt.replace(/100x100bb/, "300x300bb");
-              return {
-                id: String(item.id || `apple-${index + 1}`),
-                title: item.name || "",
-                artist: item.artistName || "",
-                channelTitle: item.artistName || "",
-                albumArt,
-                rank: index + 1
-              };
-            }).filter(t => t.title && t.artist);
-          } catch (e) {
-            console.warn("Direct Apple chart failed", url, e);
-          }
-        }
-        return null;
-      }
-
-      async function fetchYouTubeMusicChart() {
-        if (!STATE.apiKey) return null;
-        try {
-          const data = await callYoutubeApi("videos", {
-            part: "snippet",
-            chart: "mostPopular",
-            videoCategoryId: "10",
-            regionCode: "KR",
-            maxResults: "50"
-          });
-          const items = data.items || [];
-          if (!items.length) return null;
-          return items.map((item, index) => ({
-            id: item.id,
-            title: cleanTrackTitle(item.snippet.title),
-            artist: item.snippet.channelTitle,
-            channelTitle: item.snippet.channelTitle,
-            albumArt: `https://i.ytimg.com/vi/${item.id}/mqdefault.jpg`,
-            rank: index + 1
-          }));
-        } catch (e) {
-          console.warn("YouTube chart failed", e);
-          return null;
-        }
-      }
-
-      function paintTop100Tracks(tracks, titleText) {
-        dom.top100Title.textContent = titleText;
-        dom.top100ListTarget.innerHTML = tracks.map((t, idx) => `
-          <div class="table-row" data-id="${t.id}" data-index="${idx}">
-            <span style="font-size:1rem; font-weight:700; color:var(--accent); width:35px; text-align:center;">${t.rank || idx + 1}</span>
-            <img src="${t.albumArt || `https://i.ytimg.com/vi/${t.id}/mqdefault.jpg`}" style="width:40px; height:40px; object-fit:cover; border-radius:4px;" alt="" onerror="this.src='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'">
-            <div style="flex:1; min-width:0;">
-              <div class="qp-title row-song-title">${t.title}</div>
-              <div class="qp-artist">${t.artist || t.channelTitle || ""}</div>
-            </div>
-            <button type="button" class="inline-add-btn" data-id="${t.id}" style="right: 1rem;" title="재생목록에 추가">＋</button>
-          </div>
-        `).join("");
-        bindTrackEvents(dom.top100ListTarget, tracks);
-      }
-
-      async function renderTop100View() {
-        dom.top100ListTarget.innerHTML = `<p style="color:var(--text-muted); padding:1rem;">공식 차트를 불러오는 중...</p>`;
-
-        const directApple = await fetchAppleChartDirect();
-        if (directApple && directApple.length) {
-          paintTop100Tracks(directApple, "인기 차트 Top 100 (Apple Music · 공식 RSS)");
-          return;
-        }
-
-        const ytChart = await fetchYouTubeMusicChart();
-        if (ytChart && ytChart.length) {
-          paintTop100Tracks(ytChart, "인기 차트 (YouTube Music 카테고리 · Data API)");
-          return;
-        }
-
-        const tracks = generateMockTop100();
-        paintTop100Tracks(tracks, "인기 차트 Top 100 (오프라인 데모)");
       }
 
       function scheduleHomeFeedsRefresh(reason = "") {
@@ -3165,7 +3040,6 @@
         document.getElementById(targetId)?.classList.add("active");
 
         if (targetId === "pane-home") renderHomeFeeds();
-        else if (targetId === "pane-top100") renderTop100View();
         else if (targetId === "pane-library") {
           updateLikedListView();
           updateCustomPlaylistsView();

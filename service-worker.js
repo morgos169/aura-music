@@ -1,7 +1,7 @@
 // Aura Music — Service Worker v2
 // 역할: PWA 설치 지원, 앱 셸 오프라인 캐싱, 백그라운드 재생/제어 지원
 
-const CACHE_NAME = 'aura-music-v2';
+const CACHE_NAME = 'aura-music-v3';
 const SHELL_URLS = [
   '/',
   '/index.html',
@@ -32,7 +32,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) {
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
     return;
   }
 
