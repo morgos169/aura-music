@@ -14,8 +14,9 @@
   <meta name="apple-mobile-web-app-title" content="Aura Music">
   <meta name="application-name" content="Aura Music">
   <meta name="msapplication-TileColor" content="#030303">
-  <!-- Apple Touch Icon (SVG 인라인 data URI) -->
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='24' fill='%23030303'/%3E%3Ccircle cx='96' cy='96' r='70' fill='%23ff0033'/%3E%3Cpath d='M80 68v56l44-28z' fill='white'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1217,19 +1218,19 @@
             <div>
               <h2 class="shelf-title" style="margin-bottom:1rem;">시스템 환경설정</h2>
 
-              <!-- PWA 앱 설치 버튼 (모바일에서만 표시) -->
-              <div id="pwa-install-section" style="background: linear-gradient(135deg, #1a0a0a, #0d0d1a); border: 1px solid rgba(255,0,51,0.3); padding:1.5rem; border-radius:8px; margin-bottom:1.5rem; display:none;">
+              <!-- PWA 앱 설치 버튼 (모바일 접속 시 설정 상단에 표시) -->
+              <div id="pwa-install-section" style="background: linear-gradient(135deg, #1a0a0a, #0d0d1a); border: 1px solid rgba(255,0,51,0.35); padding:1.25rem 1.5rem; border-radius:10px; margin-bottom:1.5rem; display:none;">
                 <div style="display:flex; align-items:center; gap:1rem; margin-bottom:1rem;">
                   <div style="width:48px; height:48px; background:var(--accent-gradient); border-radius:12px; display:grid; place-items:center; font-size:1.5rem; flex-shrink:0;">🎵</div>
                   <div>
-                    <p style="font-size:1rem; font-weight:700; margin-bottom:0.2rem;">앱으로 다운받기</p>
-                    <p style="font-size:0.8rem; color:var(--text-muted);">홈 화면에 추가하면 앱처럼 사용할 수 있습니다.</p>
+                    <p style="font-size:1rem; font-weight:700; margin-bottom:0.2rem;">Aura Music 앱으로 다운받기</p>
+                    <p style="font-size:0.8rem; color:var(--text-muted);">앱으로 설치하면 잠금화면 미디어 컨트롤러, 백그라운드 재생 및 자동 다음 곡 재생을 더 안정적으로 사용할 수 있습니다.</p>
                   </div>
                 </div>
                 <button type="button" id="pwa-install-btn" style="width:100%; background:var(--accent-gradient); color:#fff; border:none; padding:0.85rem 1.5rem; border-radius:8px; font-size:1rem; font-weight:700; cursor:pointer; letter-spacing:0.02em;">
-                  📲 홈 화면에 앱 추가
+                  📲 앱으로 다운받기
                 </button>
-                <p id="pwa-install-hint" style="font-size:0.75rem; color:var(--text-muted); margin-top:0.75rem; text-align:center; display:none;"></p>
+                <p id="pwa-install-hint" style="font-size:0.78rem; color:var(--text-muted); margin-top:0.75rem; line-height:1.5; text-align:center; display:none;"></p>
               </div>
 
               <div style="background:#151515; padding:1.5rem; border-radius:8px;">
@@ -1401,6 +1402,8 @@
 
   <div class="alert-toast-popup" id="app-toast-alert-box">알림 메시지</div>
 
+  <audio id="pwa-media-session-anchor" loop playsinline webkit-playsinline preload="auto" style="position:fixed; left:-9999px; width:1px; height:1px; opacity:0; pointer-events:none;"></audio>
+
   <div id="youtube-visible-player-wrap" title="YouTube 플레이어">
     <div id="youtube-iframe-hardware-engine"></div>
     <div id="youtube-iframe-aux-echo1" style="position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;"></div>
@@ -1478,7 +1481,13 @@
         homeFeedRequestId: 0,
         homeRefreshTimer: null,
         lastHomeArtistHint: "",
-        ytPlayerVisible: true
+        ytPlayerVisible: true,
+        userPaused: false,
+        isTransitioningTrack: false,
+        currentYtVideoId: "",
+        hiddenAtMs: 0,
+        bgResumeAttempts: 0,
+        mediaReclaimTimers: []
       };
 
       const dom = {
@@ -1525,6 +1534,7 @@
         mobileBgPrev: document.getElementById("mobile-bg-prev"),
         mobileBgPlay: document.getElementById("mobile-bg-play"),
         mobileBgNext: document.getElementById("mobile-bg-next"),
+        mediaAnchor: document.getElementById("pwa-media-session-anchor"),
         
         queueToggleBtn: document.getElementById("utility-queue-toggle-btn"),
         queueDrawer: document.getElementById("queue-panel-drawer"),
@@ -2643,7 +2653,102 @@
           STATE.currentQueueIndex = 0;
         }
 
+        STATE.userPaused = false;
+        startMediaSessionAnchor();
         executeTrackPlayback();
+      }
+
+      let _silentWavUrl = "";
+      function getSilentAnchorUrl() {
+        if (_silentWavUrl) return _silentWavUrl;
+        const sampleRate = 8000;
+        const numSamples = sampleRate * 2;
+        const dataSize = numSamples * 2;
+        const buffer = new ArrayBuffer(44 + dataSize);
+        const view = new DataView(buffer);
+        const writeStr = (offset, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+        };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataSize, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, dataSize, true);
+        // 최소 진폭(1 / 32767)으로 무음 유지하면서 브라우저의 무음 최적화 차단 회피
+        for (let i = 0; i < numSamples; i++) {
+          view.setInt16(44 + i * 2, i % 2 === 0 ? 1 : -1, true);
+        }
+        _silentWavUrl = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+        return _silentWavUrl;
+      }
+
+      function startMediaSessionAnchor() {
+        const anchor = dom.mediaAnchor;
+        if (!anchor) return;
+        if (!anchor.src) {
+          anchor.src = getSilentAnchorUrl();
+        }
+        anchor.muted = false;
+        anchor.volume = 0.01;
+        anchor.loop = true;
+        if (anchor.paused) {
+          anchor.play().catch(() => {});
+        }
+      }
+
+      function pauseMediaSessionAnchor() {
+        const anchor = dom.mediaAnchor;
+        if (anchor && !anchor.paused) {
+          anchor.pause();
+        }
+      }
+
+      function buildMediaArtworkList(track, ytVideoId) {
+        const validAlbumArt = track?.albumArt && !String(track.albumArt).startsWith('data:image/gif');
+        if (validAlbumArt) {
+          return [
+            { src: track.albumArt, sizes: '300x300', type: 'image/jpeg' },
+            { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }
+          ];
+        }
+        if (ytVideoId) {
+          const base = `https://i.ytimg.com/vi/${ytVideoId}`;
+          return [
+            { src: `${base}/default.jpg`, sizes: '120x90', type: 'image/jpeg' },
+            { src: `${base}/mqdefault.jpg`, sizes: '320x180', type: 'image/jpeg' },
+            { src: `${base}/hqdefault.jpg`, sizes: '480x360', type: 'image/jpeg' },
+            { src: `${base}/sddefault.jpg`, sizes: '640x480', type: 'image/jpeg' }
+          ];
+        }
+        return [
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }
+        ];
+      }
+
+      function updateMediaPositionState() {
+        if (!('mediaSession' in navigator) || !('setPositionState' in navigator.mediaSession)) return;
+        if (!STATE.isEngineReady || !STATE.playerEngine?.getDuration) return;
+        try {
+          const dur = Number(STATE.playerEngine.getDuration()) || 0;
+          const cur = Number(STATE.playerEngine.getCurrentTime?.()) || 0;
+          const rate = Number(STATE.playerEngine.getPlaybackRate?.()) || 1;
+          if (dur > 0 && Number.isFinite(dur) && Number.isFinite(cur)) {
+            navigator.mediaSession.setPositionState({
+              duration: dur,
+              playbackRate: rate > 0 ? rate : 1,
+              position: Math.max(0, Math.min(cur, dur))
+            });
+          }
+        } catch (e) {}
       }
 
       function setupMediaSessionActions() {
@@ -2652,23 +2757,38 @@
           try { navigator.mediaSession.setActionHandler(action, handler); } catch (e) {}
         };
         registerMediaAction('play', () => {
+          STATE.userPaused = false;
+          startMediaSessionAnchor();
           if (STATE.isEngineReady && STATE.playerEngine) {
             STATE.playerEngine.playVideo();
             navigator.mediaSession.playbackState = 'playing';
+            updateMediaPositionState();
           }
         });
         registerMediaAction('pause', () => {
+          STATE.userPaused = true;
+          pauseMediaSessionAnchor();
           if (STATE.isEngineReady && STATE.playerEngine) {
             STATE.playerEngine.pauseVideo();
             navigator.mediaSession.playbackState = 'paused';
+            updateMediaPositionState();
           }
         });
-        registerMediaAction('previoustrack', () => skipPrevTrack());
-        registerMediaAction('nexttrack', () => skipNextTrack());
+        registerMediaAction('previoustrack', () => {
+          STATE.userPaused = false;
+          startMediaSessionAnchor();
+          skipPrevTrack();
+        });
+        registerMediaAction('nexttrack', () => {
+          STATE.userPaused = false;
+          startMediaSessionAnchor();
+          skipNextTrack();
+        });
         registerMediaAction('seekbackward', (details) => {
           if (STATE.isEngineReady && STATE.playerEngine) {
             const offset = details?.seekOffset ?? 10;
             STATE.playerEngine.seekTo(Math.max(0, STATE.playerEngine.getCurrentTime() - offset), true);
+            updateMediaPositionState();
           }
         });
         registerMediaAction('seekforward', (details) => {
@@ -2676,15 +2796,18 @@
             const offset = details?.seekOffset ?? 10;
             const dur = STATE.playerEngine.getDuration();
             STATE.playerEngine.seekTo(Math.min(dur || Infinity, STATE.playerEngine.getCurrentTime() + offset), true);
+            updateMediaPositionState();
           }
         });
-        // seekto: 잠금화면 프로그레스바를 직접 드래그했을 때
         registerMediaAction('seekto', (details) => {
           if (STATE.isEngineReady && STATE.playerEngine && details?.seekTime != null) {
             STATE.playerEngine.seekTo(details.seekTime, true);
+            updateMediaPositionState();
           }
         });
         registerMediaAction('stop', () => {
+          STATE.userPaused = true;
+          pauseMediaSessionAnchor();
           if (STATE.isEngineReady && STATE.playerEngine) {
             STATE.playerEngine.stopVideo();
             navigator.mediaSession.playbackState = 'none';
@@ -2692,9 +2815,56 @@
         });
       }
 
-      async function executeTrackPlayback() {
+      function applyMediaSessionControl(track, ytVideoId, playbackState) {
+        if (!('mediaSession' in navigator) || !track) return;
+        try {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: track.title || 'Aura Music',
+            artist: track.artist || track.channelTitle || 'Aura Music',
+            album: 'Aura Music',
+            artwork: buildMediaArtworkList(track, ytVideoId)
+          });
+          navigator.mediaSession.playbackState = playbackState || (STATE.userPaused ? 'paused' : 'playing');
+          setupMediaSessionActions();
+          updateMediaPositionState();
+        } catch (e) {}
+      }
+
+      function reclaimMediaSessionControl(playbackState = 'playing') {
         const track = STATE.playbackQueue[STATE.currentQueueIndex];
         if (!track) return;
+        const ytId = STATE.currentYtVideoId || track.ytId || track.id;
+        if (playbackState === 'playing' && !STATE.userPaused) {
+          startMediaSessionAnchor();
+        }
+        applyMediaSessionControl(track, ytId, playbackState);
+        // YouTube IFrame이 자체 MediaSession을 덮어쓰는 레이스 컨디션 방지를 위해 재선점
+        STATE.mediaReclaimTimers.forEach(t => clearTimeout(t));
+        STATE.mediaReclaimTimers = [];
+        if (playbackState === 'playing' && !STATE.userPaused) {
+          STATE.mediaReclaimTimers.push(
+            setTimeout(() => { if (!STATE.userPaused) applyMediaSessionControl(track, ytId, 'playing'); }, 250),
+            setTimeout(() => { if (!STATE.userPaused) applyMediaSessionControl(track, ytId, 'playing'); }, 900)
+          );
+        }
+      }
+
+      let _endHandledLock = false;
+      function handleTrackEnded() {
+        if (_endHandledLock) return;
+        _endHandledLock = true;
+        setTimeout(() => { _endHandledLock = false; }, 1500);
+        skipNextTrack();
+      }
+
+      async function executeTrackPlayback(failCount = 0) {
+        const track = STATE.playbackQueue[STATE.currentQueueIndex];
+        if (!track) return;
+
+        STATE.userPaused = false;
+        STATE.isTransitioningTrack = true;
+        _endHandledLock = false;
+        startMediaSessionAnchor();
 
         const isYtId = /^[a-zA-Z0-9_-]{11}$/.test(track.id);
         
@@ -2716,15 +2886,23 @@
             } catch (e) {
               triggerToast(e.message || "YouTube 연동 중 오류가 발생했습니다.");
               dom.deckName.textContent = "재생 실패";
+              STATE.isTransitioningTrack = false;
+              if (STATE.playbackQueue.length > 1 && failCount + 1 < Math.min(3, STATE.playbackQueue.length)) {
+                STATE.currentQueueIndex = (STATE.currentQueueIndex + 1) % STATE.playbackQueue.length;
+                setTimeout(() => executeTrackPlayback(failCount + 1), 800);
+              }
               return;
             }
           }
         }
 
+        STATE.currentYtVideoId = ytVideoId;
         dom.deckName.textContent = track.title;
         dom.deckArtist.textContent = track.artist || track.channelTitle || "알 수 없음";
         if (dom.mobileBgTitle) dom.mobileBgTitle.textContent = `${track.title} · ${track.artist || track.channelTitle || "Aura Music"}`;
-        dom.deckArt.src = `https://i.ytimg.com/vi/${ytVideoId}/mqdefault.jpg`;
+        dom.deckArt.src = (track.albumArt && !String(track.albumArt).startsWith('data:image/gif'))
+          ? track.albumArt
+          : `https://i.ytimg.com/vi/${ytVideoId}/mqdefault.jpg`;
         dom.deckArt.style.opacity = "1";
         dom.deckPlayBtn.disabled = false;
         if (window.syncAlbumArtModalTrack) window.syncAlbumArtModalTrack(track);
@@ -2735,11 +2913,12 @@
 
         if (STATE.isEngineReady) {
           STATE.playerEngine.loadVideoById(ytVideoId);
-          if (STATE.auxEcho) {
+          if (STATE.auxEcho && localStorage.getItem('aura_effect_echo_active') === '1') {
             STATE.auxEcho.forEach(p => { if (p.loadVideoById) { p.loadVideoById(ytVideoId); p.pauseVideo(); } });
           }
           STATE.playerEngine.playVideo();
         }
+        setTimeout(() => { STATE.isTransitioningTrack = false; }, 3500);
 
         STATE.historyTracks = [track, ...STATE.historyTracks.filter(t => t.id !== track.id)];
         localStorage.setItem("aura_ym_history", JSON.stringify(STATE.historyTracks));
@@ -2754,36 +2933,7 @@
         updateLyricsView();
         highlightActiveElementsGlobal();
         startTimelineTracker();
-
-        if ('mediaSession' in navigator) {
-          // 더 큰 썸네일 사이즈를 모두 제공해 잠금화면/알림창에 커버아트가 선명하게 표시됨
-          const thumbBase = track.albumArt || `https://i.ytimg.com/vi/${ytVideoId}`;
-          navigator.mediaSession.metadata = new MediaMetadata({
-            title: track.title,
-            artist: track.artist || track.channelTitle || 'Aura Music',
-            album: 'Aura Music',
-            artwork: [
-              { src: `${thumbBase}/default.jpg`,   sizes: '120x90',  type: 'image/jpeg' },
-              { src: `${thumbBase}/mqdefault.jpg`, sizes: '320x180', type: 'image/jpeg' },
-              { src: `${thumbBase}/hqdefault.jpg`, sizes: '480x360', type: 'image/jpeg' },
-              { src: `${thumbBase}/sddefault.jpg`, sizes: '640x480', type: 'image/jpeg' },
-              { src: `${thumbBase}/maxresdefault.jpg`, sizes: '1280x720', type: 'image/jpeg' }
-            ]
-          });
-          navigator.mediaSession.playbackState = 'playing';
-          setupMediaSessionActions();
-          // 재생 위치 정보 (잠금화면 프로그레스바)
-          try {
-            const dur = STATE.playerEngine?.getDuration?.() || 0;
-            if (dur > 0) {
-              navigator.mediaSession.setPositionState({
-                duration: dur,
-                playbackRate: 1,
-                position: STATE.playerEngine?.getCurrentTime?.() || 0
-              });
-            }
-          } catch (e) {}
-        }
+        reclaimMediaSessionControl('playing');
       }
 
       function startTimelineTracker() {
@@ -2792,6 +2942,7 @@
           if (!STATE.isEngineReady || !STATE.playerEngine.getCurrentTime) return;
           const cur = STATE.playerEngine.getCurrentTime();
           const dur = STATE.playerEngine.getDuration();
+          const pState = STATE.playerEngine.getPlayerState ? STATE.playerEngine.getPlayerState() : -1;
           
           dom.deckTimeCurrent.textContent = parseTime(cur);
           dom.deckTimeTotal.textContent = parseTime(dur);
@@ -2801,18 +2952,16 @@
           if (window.updateAlbumArtModalPlayback) window.updateAlbumArtModalPlayback(cur, dur, pct);
 
           // 미디어 세션 프로그레스바 갱신 (잠금화면/알림창 타임라인)
-          if ('mediaSession' in navigator && dur > 0) {
-            try {
-              navigator.mediaSession.setPositionState({
-                duration: dur,
-                playbackRate: STATE.playerEngine.getPlaybackRate?.() || 1,
-                position: Math.min(cur, dur)
-              });
-            } catch (e) {}
+          updateMediaPositionState();
+
+          // 백그라운드 환경에서 YouTube ENDED 이벤트 지연/누락 대비 자동 다음 곡 안전장치
+          if (pState === 1 && dur > 3 && cur >= dur - 0.5 && !STATE.userPaused && !STATE.isTransitioningTrack) {
+            handleTrackEnded();
+            return;
           }
 
           // Sync effects
-          if (STATE.playerEngine.getPlayerState && STATE.playerEngine.getPlayerState() === 1) { // PLAYING
+          if (pState === 1) { // PLAYING
              const isGrand = localStorage.getItem('aura_effect_grand_active') === '1';
              const isEcho = localStorage.getItem('aura_effect_echo_active') === '1';
              
@@ -2825,26 +2974,24 @@
                STATE.playerEngine.setVolume(Math.min(100, Math.round(sliderVol * boostMultiplier)));
              }
 
-             if (STATE.auxEcho) {
+             if (STATE.auxEcho && isEcho) {
                let echoVal = parseInt(localStorage.getItem('aura_effect_echo_val') || '30', 10);
                let echoMultiplier = echoVal / 50;
                const echoDelays = [0.25, 0.5, 0.75];
                const echoVols = [0.5, 0.25, 0.1];
                STATE.auxEcho.forEach((p, i) => {
                  if (!p.playVideo) return;
-                 if (isEcho) {
-                   if (p.getPlayerState() !== 1) p.playVideo();
-                   const echoTarget = Math.max(0, cur - echoDelays[i]);
-                   const echoDiff = Math.abs(p.getCurrentTime() - echoTarget);
-                   if (echoDiff > 0.15) p.seekTo(echoTarget);
-                   p.setVolume(Math.min(100, STATE.playerEngine.getVolume() * echoVols[i] * echoMultiplier));
-                 } else {
-                   if (p.pauseVideo) p.pauseVideo();
-                 }
+                 if (p.getPlayerState() !== 1) p.playVideo();
+                 const echoTarget = Math.max(0, cur - echoDelays[i]);
+                 const echoDiff = Math.abs(p.getCurrentTime() - echoTarget);
+                 if (echoDiff > 0.15) p.seekTo(echoTarget);
+                 p.setVolume(Math.min(100, STATE.playerEngine.getVolume() * echoVols[i] * echoMultiplier));
                });
+             } else if (STATE.auxEcho) {
+               STATE.auxEcho.forEach(p => { if (p.pauseVideo && p.getPlayerState?.() === 1) p.pauseVideo(); });
              }
           } else {
-             if (STATE.auxEcho) STATE.auxEcho.forEach(p => { if (p.pauseVideo) p.pauseVideo(); });
+             if (STATE.auxEcho) STATE.auxEcho.forEach(p => { if (p.pauseVideo && p.getPlayerState?.() === 1) p.pauseVideo(); });
           }
         }, 500);
       }
@@ -2935,11 +3082,35 @@
         });
       }
 
+      function togglePlaybackState() {
+        if (!STATE.isEngineReady || !STATE.playerEngine) return;
+        const videoId = STATE.playerEngine.getVideoData?.()?.video_id;
+        if (!videoId && STATE.playbackQueue.length > 0) {
+          STATE.userPaused = false;
+          startMediaSessionAnchor();
+          executeTrackPlayback();
+          return;
+        }
+        const state = STATE.playerEngine.getPlayerState();
+        if (state === YT.PlayerState.PLAYING) {
+          STATE.userPaused = true;
+          pauseMediaSessionAnchor();
+          STATE.playerEngine.pauseVideo();
+        } else {
+          STATE.userPaused = false;
+          startMediaSessionAnchor();
+          STATE.playerEngine.playVideo();
+        }
+      }
+
       function skipNextTrack() {
         if (STATE.playbackQueue.length === 0) return;
+        STATE.userPaused = false;
+        startMediaSessionAnchor();
         if (STATE.repeatMode === "one") {
-          STATE.playerEngine.seekTo(0);
+          STATE.playerEngine.seekTo(0, true);
           STATE.playerEngine.playVideo();
+          reclaimMediaSessionControl('playing');
           return;
         }
         STATE.currentQueueIndex++;
@@ -2949,7 +3120,11 @@
           } else {
             STATE.currentQueueIndex = 0;
             executeTrackPlayback();
-            setTimeout(() => STATE.playerEngine.pauseVideo(), 500);
+            setTimeout(() => {
+              STATE.userPaused = true;
+              pauseMediaSessionAnchor();
+              if (STATE.playerEngine?.pauseVideo) STATE.playerEngine.pauseVideo();
+            }, 600);
             return;
           }
         }
@@ -2958,8 +3133,11 @@
 
       function skipPrevTrack() {
         if (STATE.playbackQueue.length === 0) return;
+        STATE.userPaused = false;
+        startMediaSessionAnchor();
         if (STATE.playerEngine && STATE.playerEngine.getCurrentTime() > 3) {
-          STATE.playerEngine.seekTo(0);
+          STATE.playerEngine.seekTo(0, true);
+          updateMediaPositionState();
           return;
         }
         STATE.currentQueueIndex--;
@@ -3086,12 +3264,7 @@
           }
         });
 
-        albumArtPlayBtn.addEventListener('click', () => {
-          if (!STATE.isEngineReady || !STATE.playerEngine) return;
-          const state = STATE.playerEngine.getPlayerState();
-          if (state === YT.PlayerState.PLAYING) STATE.playerEngine.pauseVideo();
-          else STATE.playerEngine.playVideo();
-        });
+        albumArtPlayBtn.addEventListener('click', togglePlaybackState);
         albumArtPrevBtn.addEventListener('click', () => skipPrevTrack());
         albumArtNextBtn.addEventListener('click', () => skipNextTrack());
 
@@ -3172,24 +3345,14 @@
           setYtPlayerVisible(e.target.checked);
         });
 
-        dom.deckPlayBtn.addEventListener("click", () => {
-          if (!STATE.isEngineReady) return;
-          const state = STATE.playerEngine.getPlayerState();
-          if (state === 1) STATE.playerEngine.pauseVideo();
-          else STATE.playerEngine.playVideo();
-        });
+        dom.deckPlayBtn.addEventListener("click", togglePlaybackState);
 
         dom.deckPrevBtn.addEventListener("click", skipPrevTrack);
         dom.deckNextBtn.addEventListener("click", skipNextTrack);
 
         dom.mobileBgPrev?.addEventListener("click", skipPrevTrack);
         dom.mobileBgNext?.addEventListener("click", skipNextTrack);
-        dom.mobileBgPlay?.addEventListener("click", () => {
-          if (!STATE.isEngineReady || !STATE.playerEngine) return;
-          const state = STATE.playerEngine.getPlayerState();
-          if (state === YT.PlayerState.PLAYING) STATE.playerEngine.pauseVideo();
-          else STATE.playerEngine.playVideo();
-        });
+        dom.mobileBgPlay?.addEventListener("click", togglePlaybackState);
 
         dom.deckShuffleBtn.addEventListener("click", () => {
           STATE.shuffleActive = !STATE.shuffleActive;
@@ -3367,12 +3530,9 @@
       window.onYouTubeIframeAPIReady = function() {
         const auxOptions = {
           height: '1px', width: '1px', videoId: '',
-          playerVars: { 'autoplay': 0, 'controls': 0, 'disablekb': 1, 'fs': 0, 'rel': 0 }
+          playerVars: { 'autoplay': 0, 'controls': 0, 'disablekb': 1, 'fs': 0, 'rel': 0, 'playsinline': 1 }
         };
-        STATE.auxGrand = [
-          new YT.Player('youtube-iframe-aux-grand1', auxOptions),
-          new YT.Player('youtube-iframe-aux-grand2', auxOptions)
-        ];
+        STATE.auxGrand = [];
         STATE.auxEcho = [
           new YT.Player('youtube-iframe-aux-echo1', auxOptions),
           new YT.Player('youtube-iframe-aux-echo2', auxOptions),
@@ -3382,13 +3542,23 @@
         STATE.playerEngine = new YT.Player('youtube-iframe-hardware-engine', {
           height: '100%', width: '100%',
           videoId: '',
-          playerVars: { 'autoplay': 1, 'controls': 1, 'disablekb': 1, 'fs': 0, 'rel': 0 },
+          playerVars: {
+            'autoplay': 1,
+            'controls': 1,
+            'disablekb': 1,
+            'fs': 0,
+            'rel': 0,
+            'playsinline': 1,
+            'enablejsapi': 1,
+            'origin': window.location.origin
+          },
           events: {
             'onReady': (e) => {
               STATE.isEngineReady = true;
               e.target.setVolume(dom.deckVolume.value);
               const albumArtVolume = document.getElementById('album-art-volume-slider');
               if (albumArtVolume) albumArtVolume.value = dom.deckVolume.value;
+              setupMediaSessionActions();
               
               if (!STATE.playbackQueue.length && CORE_DATABASE.all.length > 0) {
                  const startTrack = CORE_DATABASE.all[0];
@@ -3398,38 +3568,80 @@
                  dom.deckArtist.textContent = startTrack.channelTitle;
                  dom.deckArt.src = `https://i.ytimg.com/vi/${startTrack.id}/mqdefault.jpg`;
                  dom.deckArt.style.opacity = "1";
+                 dom.deckPlayBtn.disabled = false;
                  renderQueuePanelListView();
               }
             },
             'onStateChange': (e) => {
               if (e.data === YT.PlayerState.PLAYING) {
+                STATE.isTransitioningTrack = false;
+                STATE.bgResumeAttempts = 0;
                 dom.deckPlayIcon.innerHTML = `<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>`;
                 if (dom.mobileBgPlay) dom.mobileBgPlay.textContent = "❚❚";
                 if (window.setAlbumArtModalPlayState) window.setAlbumArtModalPlayState(true);
-                // 미디어 세션 재생 상태 동기화 (백그라운드/잠금화면 알림 업데이트)
-                if ('mediaSession' in navigator) {
-                  navigator.mediaSession.playbackState = 'playing';
+                if (!STATE.userPaused) {
+                  reclaimMediaSessionControl('playing');
                 }
-              } else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.ENDED) {
+              } else if (e.data === YT.PlayerState.CUED) {
+                // 백그라운드 전환 중 다음 곡이 로드된 뒤 CUED 상태로 멈추면 즉시 재생
+                if (!STATE.userPaused && STATE.isTransitioningTrack) {
+                  e.target.playVideo();
+                }
+              } else if (e.data === YT.PlayerState.PAUSED) {
                 dom.deckPlayIcon.innerHTML = `<path d="M8 5v14l11-7z"/>`;
                 if (dom.mobileBgPlay) dom.mobileBgPlay.textContent = "▶";
                 if (window.setAlbumArtModalPlayState) window.setAlbumArtModalPlayState(false);
-                if ('mediaSession' in navigator) {
-                  navigator.mediaSession.playbackState = e.data === YT.PlayerState.PAUSED ? 'paused' : 'none';
+
+                // 백그라운드 전환 직후 OS가 IFrame을 강제 일시정지 시킨 경우 1~2회 복구 시도
+                const justHidden = document.visibilityState === 'hidden' && (Date.now() - STATE.hiddenAtMs < 2500);
+                if (justHidden && !STATE.userPaused && !STATE.isTransitioningTrack && STATE.bgResumeAttempts < 2) {
+                  STATE.bgResumeAttempts++;
+                  startMediaSessionAnchor();
+                  setTimeout(() => {
+                    if (!STATE.userPaused && STATE.playerEngine) {
+                      STATE.playerEngine.playVideo();
+                    }
+                  }, 150);
+                  return;
                 }
-              }
-              if (e.data === YT.PlayerState.ENDED) {
-                skipNextTrack();
+
+                if ('mediaSession' in navigator) {
+                  navigator.mediaSession.playbackState = 'paused';
+                }
+                if (STATE.userPaused) {
+                  pauseMediaSessionAnchor();
+                }
+              } else if (e.data === YT.PlayerState.ENDED) {
+                dom.deckPlayIcon.innerHTML = `<path d="M8 5v14l11-7z"/>`;
+                if (dom.mobileBgPlay) dom.mobileBgPlay.textContent = "▶";
+                if (window.setAlbumArtModalPlayState) window.setAlbumArtModalPlayState(false);
+                handleTrackEnded();
               }
             },
             'onError': (e) => {
               console.error("YT Player Error", e.data);
+              STATE.isTransitioningTrack = false;
               triggerToast("해당 곡을 재생할 수 없습니다. 다음 곡으로 넘어갑니다.");
-              setTimeout(() => skipNextTrack(), 2000);
+              setTimeout(() => skipNextTrack(), 1500);
             }
           }
         });
       };
+
+      // 백그라운드 / 화면 꺼짐 전환 시 미디어 컨트롤러 권한 유지 및 복귀 시 타임라인 동기화
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          STATE.hiddenAtMs = Date.now();
+          if (!STATE.userPaused && STATE.isEngineReady && STATE.playerEngine?.getPlayerState?.() === YT.PlayerState.PLAYING) {
+            reclaimMediaSessionControl('playing');
+          }
+        } else {
+          updateMediaPositionState();
+          if (!STATE.userPaused && STATE.isEngineReady && STATE.playerEngine?.getPlayerState?.() === YT.PlayerState.PLAYING) {
+            reclaimMediaSessionControl('playing');
+          }
+        }
+      });
 
       function initEffectsPane() {
         const toggles = ['grand', 'echo', '3d'];
@@ -3537,13 +3749,16 @@
 
       bootstrapApp();
 
+      const urlPane = new URLSearchParams(window.location.search).get('pane');
+      if (urlPane && document.getElementById(urlPane)) {
+        switchPanel(urlPane);
+      }
+
       // ─── PWA: Service Worker 등록 ──────────────────────────────────────────
       if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
+        const registerSw = () => {
           navigator.serviceWorker.register('/service-worker.js', { scope: '/' })
             .then((reg) => {
-              console.log('[Aura PWA] Service Worker 등록 완료:', reg.scope);
-              // 새 버전의 SW가 대기 중이면 즉시 활성화
               reg.addEventListener('updatefound', () => {
                 const newWorker = reg.installing;
                 if (newWorker) {
@@ -3556,11 +3771,74 @@
               });
             })
             .catch((err) => console.warn('[Aura PWA] Service Worker 등록 실패:', err));
+        };
+        if (document.readyState === 'complete') registerSw();
+        else window.addEventListener('load', registerSw);
+
+        // Service Worker를 통한 백그라운드 제어 브릿지 수신
+        navigator.serviceWorker.addEventListener('message', (event) => {
+          if (!event.data || !STATE.isEngineReady) return;
+          if (event.data.type === 'PLAY') {
+            STATE.userPaused = false;
+            startMediaSessionAnchor();
+            STATE.playerEngine?.playVideo();
+          } else if (event.data.type === 'PAUSE') {
+            STATE.userPaused = true;
+            pauseMediaSessionAnchor();
+            STATE.playerEngine?.pauseVideo();
+          } else if (event.data.type === 'NEXT') {
+            skipNextTrack();
+          } else if (event.data.type === 'PREV') {
+            skipPrevTrack();
+          }
         });
       }
 
-      // ─── PWA: 홈 화면 설치 (beforeinstallprompt) ───────────────────────────
+      // ─── PWA: 홈 화면 설치 (beforeinstallprompt + iOS/수동 안내) ──────────
       let _deferredInstallPrompt = null;
+
+      function isStandalonePwa() {
+        return window.matchMedia('(display-mode: standalone)').matches
+          || ('standalone' in window.navigator && window.navigator.standalone === true);
+      }
+
+      function isMobileClient() {
+        return /android|iphone|ipad|ipod|mobile|samsungbrowser/i.test(navigator.userAgent)
+          || window.matchMedia('(pointer: coarse)').matches
+          || window.innerWidth <= 768;
+      }
+
+      async function handlePwaInstallClick() {
+        const section = document.getElementById('pwa-install-section');
+        const hintEl = document.getElementById('pwa-install-hint');
+        const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+        if (_deferredInstallPrompt) {
+          try {
+            _deferredInstallPrompt.prompt();
+            const { outcome } = await _deferredInstallPrompt.userChoice;
+            _deferredInstallPrompt = null;
+            if (outcome === 'accepted') {
+              if (section) section.style.display = 'none';
+              triggerToast('Aura Music 앱 설치를 시작합니다.');
+            }
+          } catch (err) {
+            console.warn('PWA install prompt failed:', err);
+          }
+          return;
+        }
+
+        if (hintEl) {
+          hintEl.style.display = 'block';
+          if (isIos) {
+            hintEl.textContent = "Safari 하단의 공유 버튼(□↑)을 누른 뒤 '홈 화면에 추가'를 선택하면 앱으로 설치됩니다.";
+          } else if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+            hintEl.textContent = "현재 주소가 HTTPS가 아니어서 자동 설치 팝업이 제한됩니다. 브라우저 우측 상단 메뉴(⋮) → '홈 화면에 추가' 또는 '앱 설치'를 눌러 설치하세요.";
+          } else {
+            hintEl.textContent = "브라우저 우측 상단 메뉴(⋮) → '앱 설치' 또는 '홈 화면에 추가'를 눌러 바로 설치할 수 있습니다.";
+          }
+        }
+      }
 
       function initPwaInstallSection() {
         const section = document.getElementById('pwa-install-section');
@@ -3568,101 +3846,46 @@
         const hintEl = document.getElementById('pwa-install-hint');
         if (!section || !installBtn) return;
 
-        // iOS Safari: 자동 설치 프롬프트 없음 → 수동 안내 텍스트 표시
-        const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-        const isInStandaloneMode = window.matchMedia('(display-mode: standalone)').matches
-          || ('standalone' in window.navigator && window.navigator.standalone);
-
-        if (isInStandaloneMode) {
-          // 이미 앱으로 설치되어 실행 중 → 버튼 숨김
+        if (isStandalonePwa()) {
           section.style.display = 'none';
           return;
         }
 
-        // 모바일 기기에서만 섹션 표시
-        const isMobile = /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent)
-          || window.innerWidth <= 768;
-        if (!isMobile) return;
+        if (!isMobileClient() && !_deferredInstallPrompt) {
+          section.style.display = 'none';
+          return;
+        }
 
         section.style.display = 'block';
+        installBtn.disabled = false;
+        installBtn.textContent = '📲 앱으로 다운받기';
+        installBtn.onclick = handlePwaInstallClick;
 
-        if (isIos) {
-          // iOS는 beforeinstallprompt 이벤트가 없으므로 수동 안내
-          installBtn.textContent = '📲 홈 화면에 앱 추가 (iOS 안내)';
-          installBtn.addEventListener('click', () => {
-            if (hintEl) {
-              hintEl.style.display = 'block';
-              hintEl.textContent = "Safari 하단의 공유 버튼(□↑)을 탭한 후 '홈 화면에 추가'를 선택하세요.";
-            }
-          });
-        } else if (_deferredInstallPrompt) {
-          // Android Chrome: beforeinstallprompt 이벤트가 이미 캡처된 경우
-          installBtn.addEventListener('click', async () => {
-            if (!_deferredInstallPrompt) return;
-            _deferredInstallPrompt.prompt();
-            const { outcome } = await _deferredInstallPrompt.userChoice;
-            if (outcome === 'accepted') {
-              section.style.display = 'none';
-            }
-            _deferredInstallPrompt = null;
-          });
-        } else {
-          // 아직 beforeinstallprompt 미수신 (약간 기다림)
-          installBtn.textContent = '📲 홈 화면에 앱 추가 준비 중...';
-          installBtn.disabled = true;
-          if (hintEl) {
-            hintEl.style.display = 'block';
-            hintEl.textContent = '잠시 후 버튼이 활성화됩니다. 활성화되지 않으면 브라우저 메뉴 → 홈 화면에 추가를 이용해 주세요.';
-          }
+        if (hintEl && _deferredInstallPrompt) {
+          hintEl.style.display = 'none';
         }
       }
 
-      // beforeinstallprompt: 브라우저가 설치 준비 완료 시 발화 (Chrome/Edge Android)
       window.addEventListener('beforeinstallprompt', (e) => {
-        e.preventDefault(); // 자동 프롬프트 방지 → 버튼 클릭 시 직접 호출
+        e.preventDefault();
         _deferredInstallPrompt = e;
-
-        const installBtn = document.getElementById('pwa-install-btn');
-        const section = document.getElementById('pwa-install-section');
-        const hintEl = document.getElementById('pwa-install-hint');
-
-        if (section) section.style.display = 'block';
-
-        if (installBtn && installBtn.disabled) {
-          installBtn.disabled = false;
-          installBtn.textContent = '📲 홈 화면에 앱 추가';
-          if (hintEl) hintEl.style.display = 'none';
-
-          installBtn.addEventListener('click', async () => {
-            if (!_deferredInstallPrompt) return;
-            _deferredInstallPrompt.prompt();
-            const { outcome } = await _deferredInstallPrompt.userChoice;
-            if (outcome === 'accepted') {
-              if (section) section.style.display = 'none';
-            }
-            _deferredInstallPrompt = null;
-          }, { once: true });
-        }
+        initPwaInstallSection();
       });
 
-      // 앱이 설치된 후 → 버튼 숨김
       window.addEventListener('appinstalled', () => {
         const section = document.getElementById('pwa-install-section');
         if (section) section.style.display = 'none';
         _deferredInstallPrompt = null;
+        triggerToast('Aura Music 앱이 설치되었습니다!');
       });
 
-      // 설정 탭이 열릴 때 설치 섹션 초기화
-      document.addEventListener('DOMContentLoaded', () => {
-        const settingsNav = document.querySelector('[data-target="pane-settings"]');
-        if (settingsNav) {
-          settingsNav.addEventListener('click', () => {
-            setTimeout(initPwaInstallSection, 100);
-          });
-        }
-        // 초기 로드 시에도 한 번 초기화 (모바일에서 직접 설정 탭이 활성일 경우 대비)
-        initPwaInstallSection();
-      });
+      const settingsNavBtn = document.querySelector('[data-target="pane-settings"]');
+      if (settingsNavBtn) {
+        settingsNavBtn.addEventListener('click', () => {
+          setTimeout(initPwaInstallSection, 50);
+        });
+      }
+      initPwaInstallSection();
     })();
   </script>
 </body>
