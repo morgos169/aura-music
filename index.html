@@ -504,9 +504,40 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
       margin-bottom: 0.75rem;
       border-bottom: 1px solid rgba(255,255,255,0.05);
       padding-bottom: 0.5rem;
+    }
+
+    .playlist-share-box {
+      background: #151515;
+      border: 1px solid #262626;
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .playlist-share-input {
+      width: 100%;
+      background: #111;
+      border: 1px solid #333;
+      color: #fff;
+      padding: 0.65rem 0.75rem;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      outline: none;
+      resize: vertical;
+    }
+
+    .playlist-header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      justify-content: flex-end;
     }
 
     .persistent-player-deck {
@@ -1198,6 +1229,12 @@
                   <button type="button" id="library-create-playlist-btn" style="background:var(--accent); color:#fff; border:none; padding:0.4rem 0.8rem; border-radius:4px; font-weight:600; font-size:0.85rem; cursor:pointer;">생성</button>
                 </div>
               </div>
+              <div class="playlist-share-box">
+                <p style="font-size:0.9rem; font-weight:700; margin-bottom:0.3rem;">코드로 재생목록 불러오기</p>
+                <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:0.65rem; line-height:1.45;">다른 기기에서 복사한 재생목록 코드를 붙여넣으면 같은 곡 목록이 이 기기에 추가됩니다.</p>
+                <textarea id="playlist-share-import-input" class="playlist-share-input" rows="3" placeholder="재생목록 코드를 붙여넣으세요"></textarea>
+                <button type="button" id="playlist-share-import-btn" style="margin-top:0.6rem; background:var(--accent); color:#fff; border:none; padding:0.45rem 0.9rem; border-radius:4px; font-weight:700; font-size:0.85rem; cursor:pointer;">불러오기</button>
+              </div>
               <div id="library-playlists-container"></div>
             </div>
           </div>
@@ -1379,6 +1416,18 @@
     </div>
   </div>
 
+  <div class="playlist-modal-popup" id="playlist-share-modal">
+    <div class="modal-card" style="max-width:560px;">
+      <h3 class="modal-title" id="playlist-share-modal-title">재생목록 코드</h3>
+      <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:0.75rem; line-height:1.45;">이 코드를 복사한 뒤, 다른 기기의 보관함에서 ‘코드로 재생목록 불러오기’에 붙여넣으세요.</p>
+      <textarea id="playlist-share-code-output" class="playlist-share-input" rows="6" readonly></textarea>
+      <div style="display:flex; gap:0.5rem; margin-top:0.9rem;">
+        <button type="button" class="modal-close-btn" id="playlist-share-close-btn" style="flex:1;">닫기</button>
+        <button type="button" id="playlist-share-copy-btn" style="flex:1; background:var(--accent); color:#fff; border:none; border-radius:6px; font-weight:700; cursor:pointer;">코드 복사</button>
+      </div>
+    </div>
+  </div>
+
   <div class="playlist-modal-popup" id="delete-confirm-modal">
     <div class="modal-card" style="text-align:center;">
       <h3 class="modal-title" style="margin-bottom:0.5rem;">재생목록 삭제</h3>
@@ -1496,6 +1545,13 @@
         playlistsContainer: document.getElementById("library-playlists-container"),
         createPlaylistInput: document.getElementById("library-playlist-name-input"),
         createPlaylistBtn: document.getElementById("library-create-playlist-btn"),
+        shareImportInput: document.getElementById("playlist-share-import-input"),
+        shareImportBtn: document.getElementById("playlist-share-import-btn"),
+        shareModal: document.getElementById("playlist-share-modal"),
+        shareModalTitle: document.getElementById("playlist-share-modal-title"),
+        shareCodeOutput: document.getElementById("playlist-share-code-output"),
+        shareCopyBtn: document.getElementById("playlist-share-copy-btn"),
+        shareCloseBtn: document.getElementById("playlist-share-close-btn"),
         
         apiKeyInput: document.getElementById("settings-api-key-input"),
         saveKeyBtn: document.getElementById("settings-save-key-btn"),
@@ -2323,7 +2379,8 @@
             <div class="playlist-folder-item">
               <div class="playlist-folder-header">
                 <h3 style="font-size:0.95rem; font-weight:700; color:var(--accent);">${playlistName} <span style="color:#fff; font-weight:400; font-size:0.8rem;">(${tracks.length}곡)</span></h3>
-                <div style="display:flex; gap:0.5rem;">
+                <div class="playlist-header-actions">
+                  <button type="button" class="copy-pl-code-btn" data-playlist="${playlistName}" style="background:transparent; border:1px solid #555; color:#ddd; padding:0.2rem 0.55rem; font-size:0.75rem; border-radius:4px; cursor:pointer;">코드 복사</button>
                   ${tracks.length ? `<button type="button" class="play-pl-entire-btn" data-playlist="${playlistName}" style="background:#fff; color:#000; border:none; padding:0.2rem 0.6rem; font-size:0.75rem; font-weight:700; border-radius:4px; cursor:pointer;">전체 재생 ▶</button>` : ''}
                   <button type="button" class="delete-pl-entire-btn" data-playlist="${playlistName}" style="background:transparent; border:1px solid #444; color:#aaa; padding:0.2rem 0.4rem; font-size:0.75rem; border-radius:4px; cursor:pointer;">삭제</button>
                 </div>
@@ -2384,6 +2441,19 @@
             dom.deleteConfirmModal.classList.add("active-modal");
           });
         });
+
+        dom.playlistsContainer.querySelectorAll(".copy-pl-code-btn").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            openPlaylistShareCode(btn.dataset.playlist);
+            try {
+              await copyTextToClipboard(dom.shareCodeOutput.value);
+              triggerToast("재생목록 코드가 복사되었습니다.");
+            } catch (error) {
+              dom.shareCodeOutput.focus();
+              dom.shareCodeOutput.select();
+            }
+          });
+        });
       }
 
       // 사용자 재생목록 내 순서 변경을 처리합니다.
@@ -2432,6 +2502,140 @@
             openPlaylistModal(trackObj);
           });
         });
+      }
+
+      const PLAYLIST_SHARE_PREFIX = "AURA1.";
+
+      function bytesToBase64Url(bytes) {
+        let binary = "";
+        const chunkSize = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+        }
+        return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+      }
+
+      function base64UrlToBytes(token) {
+        const padded = token + "=".repeat((4 - (token.length % 4)) % 4);
+        const binary = atob(padded.replace(/-/g, "+").replace(/_/g, "/"));
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return bytes;
+      }
+
+      function encodePlaylistShareCode(name, tracks) {
+        const payload = {
+          v: 1,
+          n: name,
+          t: (tracks || [])
+            .filter(track => track && /^[A-Za-z0-9_-]{11}$/.test(track.id || ""))
+            .map(track => ({
+              id: track.id,
+              title: String(track.title || "").slice(0, 300),
+              channelTitle: String(track.channelTitle || track.artist || "").slice(0, 200)
+            }))
+        };
+        const bytes = new TextEncoder().encode(JSON.stringify(payload));
+        return PLAYLIST_SHARE_PREFIX + bytesToBase64Url(bytes);
+      }
+
+      function decodePlaylistShareCode(raw) {
+        const compact = String(raw || "").replace(/\s+/g, "");
+        const match = compact.match(/AURA1\.[A-Za-z0-9_-]+/);
+        if (!match) throw new Error("형식");
+        const token = match[0].slice(PLAYLIST_SHARE_PREFIX.length);
+        const data = JSON.parse(new TextDecoder().decode(base64UrlToBytes(token)));
+        if (!data || data.v !== 1 || typeof data.n !== "string" || !Array.isArray(data.t)) {
+          throw new Error("내용");
+        }
+        const name = data.n.trim().slice(0, 80);
+        if (!name) throw new Error("이름");
+        const seen = new Set();
+        const tracks = [];
+        data.t.forEach(track => {
+          if (!track || !/^[A-Za-z0-9_-]{11}$/.test(track.id || "") || seen.has(track.id)) return;
+          seen.add(track.id);
+          tracks.push({
+            id: track.id,
+            title: String(track.title || "제목 없음").slice(0, 300),
+            channelTitle: String(track.channelTitle || "").slice(0, 200)
+          });
+        });
+        if (tracks.length > 500) throw new Error("크기");
+        return { name, tracks };
+      }
+
+      function uniquePlaylistName(name) {
+        if (!STATE.customPlaylists[name]) return name;
+        let index = 2;
+        let candidate = `${name} (${index})`;
+        while (STATE.customPlaylists[candidate]) {
+          index += 1;
+          candidate = `${name} (${index})`;
+        }
+        return candidate;
+      }
+
+      async function copyTextToClipboard(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return;
+          } catch (error) {
+            // 권한 거부 시 아래 선택 복사로 이어집니다.
+          }
+        }
+        const field = dom.shareCodeOutput;
+        field.readOnly = false;
+        field.value = text;
+        field.focus();
+        field.select();
+        let copied = false;
+        try {
+          copied = document.execCommand("copy");
+        } catch (error) {
+          copied = false;
+        }
+        field.readOnly = true;
+        if (!copied) throw new Error("copy");
+      }
+
+      function openPlaylistShareCode(playlistName) {
+        const tracks = STATE.customPlaylists[playlistName];
+        if (!tracks) return;
+        const code = encodePlaylistShareCode(playlistName, tracks);
+        dom.shareModalTitle.textContent = `'${playlistName}' 재생목록 코드`;
+        dom.shareCodeOutput.value = code;
+        dom.shareModal.classList.add("active-modal");
+        dom.shareCodeOutput.focus();
+        dom.shareCodeOutput.select();
+      }
+
+      function closePlaylistShareModal() {
+        dom.shareModal.classList.remove("active-modal");
+      }
+
+      function importPlaylistFromCode() {
+        const raw = dom.shareImportInput.value.trim();
+        if (!raw) return triggerToast("붙여넣을 재생목록 코드를 입력해주세요.");
+        let decoded;
+        try {
+          decoded = decodePlaylistShareCode(raw);
+        } catch (error) {
+          return triggerToast("올바른 재생목록 코드가 아닙니다.");
+        }
+        if (!decoded.tracks.length) return triggerToast("곡이 없는 재생목록 코드입니다.");
+
+        const savedName = uniquePlaylistName(decoded.name);
+        STATE.customPlaylists[savedName] = decoded.tracks;
+        localStorage.setItem("aura_ym_custom_pls", JSON.stringify(STATE.customPlaylists));
+        dom.shareImportInput.value = "";
+        updateCustomPlaylistsView();
+        if (savedName === decoded.name) {
+          triggerToast(`'${savedName}' 재생목록을 불러왔습니다. (${decoded.tracks.length}곡)`);
+        } else {
+          triggerToast(`같은 이름이 있어 '${savedName}'(으)로 불러왔습니다. (${decoded.tracks.length}곡)`);
+        }
       }
 
       function createNewPlaylist() {
@@ -3205,6 +3409,24 @@
         dom.createPlaylistBtn.addEventListener("click", createNewPlaylist);
         dom.createPlaylistInput.addEventListener("keydown", (e) => {
           if (e.key === "Enter") createNewPlaylist();
+        });
+
+        dom.shareImportBtn.addEventListener("click", importPlaylistFromCode);
+        dom.shareCopyBtn.addEventListener("click", async () => {
+          const code = dom.shareCodeOutput.value;
+          if (!code) return;
+          try {
+            await copyTextToClipboard(code);
+            triggerToast("재생목록 코드가 복사되었습니다.");
+          } catch (error) {
+            dom.shareCodeOutput.focus();
+            dom.shareCodeOutput.select();
+            triggerToast("자동 복사에 실패했습니다. 코드를 선택한 뒤 복사해주세요.");
+          }
+        });
+        dom.shareCloseBtn.addEventListener("click", closePlaylistShareModal);
+        dom.shareModal.addEventListener("click", (e) => {
+          if (e.target === dom.shareModal) closePlaylistShareModal();
         });
 
         dom.saveKeyBtn.addEventListener("click", () => {
