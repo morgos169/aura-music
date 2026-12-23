@@ -1320,13 +1320,14 @@
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
               <div>
                 <h3 style="font-size:1.05rem; font-weight:600; margin-bottom:0.3rem;">입체 음향 (3D Spatial)</h3>
-                <p style="font-size:0.8rem; color:#aaa;">소리가 공간을 맴도는 듯한 다이나믹한 입체 음향 효과.</p>
+                <p style="font-size:0.8rem; color:#aaa;">다중 공간 반사음과 다이나믹 음장 모듈레이션으로 콘서트홀처럼 감싸는 입체 음향 효과를 줍니다.</p>
               </div>
               <label class="switch" style="position:relative; display:inline-block; width:40px; height:24px;">
                 <input type="checkbox" id="effect-3d-toggle" style="opacity:0; width:0; height:0;">
                 <span class="slider" style="position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background-color:#333; transition:.4s; border-radius:24px;"></span>
               </label>
             </div>
+            <input type="range" id="effect-3d-slider" min="0" max="100" value="60" style="width:100%;" disabled>
           </div>
         </section>
 
@@ -1501,6 +1502,9 @@
         isEngineReady: false,
         playerEngine: null,
         auxEcho: [],
+        auxEchoLoadedIds: ["", "", ""],
+        auxEchoLastSeekAt: [0, 0, 0],
+        spatialEffectTimer: null,
         tickerTimer: null,
         currentMood: "all",
         repeatMode: "none",
@@ -3064,8 +3068,17 @@
 
         if (STATE.isEngineReady) {
           STATE.playerEngine.loadVideoById(ytVideoId);
-          if (STATE.auxEcho && localStorage.getItem('aura_effect_echo_active') === '1') {
-            STATE.auxEcho.forEach(p => { if (p.loadVideoById) { p.loadVideoById(ytVideoId); p.pauseVideo(); } });
+          const { isEcho, is3d } = getEffectFlags();
+          if (STATE.auxEcho && (isEcho || is3d)) {
+            STATE.auxEcho.forEach((p, i) => {
+              if (p.loadVideoById) {
+                STATE.auxEchoLoadedIds[i] = ytVideoId;
+                p.loadVideoById(ytVideoId);
+                p.pauseVideo();
+              }
+            });
+          } else {
+            STATE.auxEchoLoadedIds = ["", "", ""];
           }
           STATE.playerEngine.playVideo();
         }
@@ -3111,40 +3124,153 @@
             return;
           }
 
-          // Sync effects
-          if (pState === 1) { // PLAYING
-             const isGrand = localStorage.getItem('aura_effect_grand_active') === '1';
-             const isEcho = localStorage.getItem('aura_effect_echo_active') === '1';
-             
-             // 웅장함: 메인 플레이어 볼륨을 대폭 증폭 (이중음 없음)
-             if (isGrand) {
-               const sliderVol = parseInt(dom.deckVolume.value, 10);
-               const grandVal = parseInt(localStorage.getItem('aura_effect_grand_val') || '50', 10);
-               // grandVal 0→1.0x, 50→2.0x, 100→3.0x
-               const boostMultiplier = 1.0 + (grandVal / 50) * 1.0;
-               STATE.playerEngine.setVolume(Math.min(100, Math.round(sliderVol * boostMultiplier)));
-             }
-
-             if (STATE.auxEcho && isEcho) {
-               let echoVal = parseInt(localStorage.getItem('aura_effect_echo_val') || '30', 10);
-               let echoMultiplier = echoVal / 50;
-               const echoDelays = [0.25, 0.5, 0.75];
-               const echoVols = [0.5, 0.25, 0.1];
-               STATE.auxEcho.forEach((p, i) => {
-                 if (!p.playVideo) return;
-                 if (p.getPlayerState() !== 1) p.playVideo();
-                 const echoTarget = Math.max(0, cur - echoDelays[i]);
-                 const echoDiff = Math.abs(p.getCurrentTime() - echoTarget);
-                 if (echoDiff > 0.15) p.seekTo(echoTarget);
-                 p.setVolume(Math.min(100, STATE.playerEngine.getVolume() * echoVols[i] * echoMultiplier));
-               });
-             } else if (STATE.auxEcho) {
-               STATE.auxEcho.forEach(p => { if (p.pauseVideo && p.getPlayerState?.() === 1) p.pauseVideo(); });
-             }
+          // 음향 효과(웅장함 / 에코 / 입체 음향) 동기화
+          if (pState === 1) {
+            processAcousticEffectsTick(cur);
           } else {
-             if (STATE.auxEcho) STATE.auxEcho.forEach(p => { if (p.pauseVideo && p.getPlayerState?.() === 1) p.pauseVideo(); });
+            pauseAuxAcousticPlayers();
           }
         }, 500);
+      }
+
+      function getEffectFlags() {
+        return {
+          isGrand: localStorage.getItem('aura_effect_grand_active') === '1',
+          grandVal: parseInt(localStorage.getItem('aura_effect_grand_val') || '50', 10),
+          isEcho: localStorage.getItem('aura_effect_echo_active') === '1',
+          echoVal: parseInt(localStorage.getItem('aura_effect_echo_val') || '30', 10),
+          is3d: localStorage.getItem('aura_effect_3d_active') === '1',
+          spatialVal: parseInt(localStorage.getItem('aura_effect_3d_val') || '60', 10)
+        };
+      }
+
+      function getAcousticProfile(flags) {
+        if (flags.is3d && flags.isEcho) {
+          return {
+            delays: [0.16, 0.36, 0.62],
+            tolerance: 0.12
+          };
+        }
+        if (flags.is3d) {
+          return {
+            delays: [0.06, 0.13, 0.22],
+            tolerance: 0.09
+          };
+        }
+        return {
+          delays: [0.25, 0.5, 0.75],
+          tolerance: 0.15
+        };
+      }
+
+      function pauseAuxAcousticPlayers() {
+        if (STATE.spatialEffectTimer) {
+          clearInterval(STATE.spatialEffectTimer);
+          STATE.spatialEffectTimer = null;
+        }
+        if (STATE.auxEcho) {
+          STATE.auxEcho.forEach(p => {
+            if (p.pauseVideo && p.getPlayerState?.() === 1) p.pauseVideo();
+          });
+        }
+      }
+
+      function processAcousticEffectsTick(curTimeOverride) {
+        if (!STATE.isEngineReady || !STATE.playerEngine?.getCurrentTime) return;
+        const pState = STATE.playerEngine.getPlayerState?.();
+        if (pState !== 1) {
+          pauseAuxAcousticPlayers();
+          return;
+        }
+
+        const flags = getEffectFlags();
+        const sliderVol = parseInt(dom.deckVolume.value, 10) || 0;
+        const cur = typeof curTimeOverride === 'number' ? curTimeOverride : STATE.playerEngine.getCurrentTime();
+
+        // 메인 플레이어 볼륨 (웅장함 증폭 + 입체 음향 공간 호흡 모듈레이션)
+        let mainVol = sliderVol;
+        if (flags.isGrand) {
+          const boostMultiplier = 1.0 + (flags.grandVal / 50) * 1.0;
+          mainVol = Math.min(100, Math.round(sliderVol * boostMultiplier));
+        }
+
+        const phase = (Date.now() / 1000) * 1.4;
+        const waveA = 0.5 + 0.5 * Math.sin(phase);
+        const waveB = 0.5 + 0.5 * Math.cos(phase);
+        const spatialIntensity = flags.spatialVal / 100;
+
+        if (flags.is3d) {
+          const presenceFactor = 1 - 0.14 * spatialIntensity * waveA;
+          STATE.playerEngine.setVolume(Math.max(0, Math.min(100, Math.round(mainVol * presenceFactor))));
+        } else {
+          STATE.playerEngine.setVolume(mainVol);
+        }
+
+        if (!flags.isEcho && !flags.is3d) {
+          pauseAuxAcousticPlayers();
+          return;
+        }
+
+        const { delays, tolerance } = getAcousticProfile(flags);
+        const now = Date.now();
+        const activeId = STATE.currentYtVideoId;
+
+        (STATE.auxEcho || []).forEach((p, i) => {
+          if (!p.playVideo || !activeId) return;
+          const targetTime = Math.max(0, cur - delays[i]);
+
+          if (STATE.auxEchoLoadedIds[i] !== activeId && p.loadVideoById) {
+            STATE.auxEchoLoadedIds[i] = activeId;
+            STATE.auxEchoLastSeekAt[i] = now;
+            p.loadVideoById({ videoId: activeId, startSeconds: targetTime });
+          }
+
+          if (p.getPlayerState?.() !== 1) {
+            p.playVideo();
+          }
+
+          const pCur = p.getCurrentTime?.() || 0;
+          if (Math.abs(pCur - targetTime) > tolerance && now - STATE.auxEchoLastSeekAt[i] > 900) {
+            STATE.auxEchoLastSeekAt[i] = now;
+            p.seekTo(targetTime, true);
+          }
+
+          let tapGain = 0;
+          if (flags.is3d && !flags.isEcho) {
+            const spatialCurves = [
+              (0.22 + 0.48 * waveA) * spatialIntensity,
+              (0.20 + 0.45 * waveB) * spatialIntensity,
+              (0.14 + 0.26 * (1 - waveA)) * spatialIntensity
+            ];
+            tapGain = spatialCurves[i];
+          } else if (flags.is3d && flags.isEcho) {
+            const echoMultiplier = flags.echoVal / 50;
+            const echoBase = [0.45, 0.25, 0.12][i] * echoMultiplier;
+            const spatialMod = [0.7 + 0.5 * waveA, 0.7 + 0.5 * waveB, 0.75 + 0.35 * (1 - waveA)][i];
+            tapGain = echoBase * (0.65 + 0.55 * spatialIntensity) * spatialMod;
+          } else {
+            const echoMultiplier = flags.echoVal / 50;
+            tapGain = [0.5, 0.25, 0.1][i] * echoMultiplier;
+          }
+
+          p.setVolume(Math.max(0, Math.min(100, Math.round(mainVol * tapGain))));
+        });
+      }
+
+      function ensureSpatialLoopRunning() {
+        const flags = getEffectFlags();
+        if (!flags.isEcho && !flags.is3d) {
+          pauseAuxAcousticPlayers();
+          return;
+        }
+        if (STATE.isEngineReady && STATE.playerEngine?.getPlayerState?.() === 1) {
+          processAcousticEffectsTick();
+          if (!STATE.spatialEffectTimer) {
+            STATE.spatialEffectTimer = setInterval(() => {
+              processAcousticEffectsTick();
+            }, 80);
+          }
+        }
       }
 
       function renderQueuePanelListView() {
@@ -3607,19 +3733,12 @@
           const albumArtVolume = document.getElementById('album-art-volume-slider');
           if (albumArtVolume) albumArtVolume.value = value;
           if (STATE.isEngineReady) {
-            const isGrand = localStorage.getItem('aura_effect_grand_active') === '1';
-            if (isGrand) {
-              const grandVal = parseInt(localStorage.getItem('aura_effect_grand_val') || '50', 10);
-              const boostMultiplier = 1.0 + (grandVal / 50) * 1.0;
-              STATE.playerEngine.setVolume(Math.min(100, Math.round(value * boostMultiplier)));
+            if (STATE.playerEngine.getPlayerState?.() === 1) {
+              processAcousticEffectsTick();
             } else {
-              STATE.playerEngine.setVolume(value);
-            }
-            if (STATE.auxEcho) {
-              let echoVal = parseInt(localStorage.getItem('aura_effect_echo_val') || '30', 10);
-              let echoMultiplier = echoVal / 50;
-              const echoVols = [0.5, 0.25, 0.1];
-              STATE.auxEcho.forEach((p, i) => { if (p.setVolume) p.setVolume(Math.min(100, value * echoVols[i] * echoMultiplier)); });
+              const { isGrand, grandVal } = getEffectFlags();
+              const boostMultiplier = isGrand ? (1.0 + (grandVal / 50) * 1.0) : 1.0;
+              STATE.playerEngine.setVolume(Math.min(100, Math.round(value * boostMultiplier)));
             }
           }
         });
@@ -3747,6 +3866,7 @@
                 dom.deckPlayIcon.innerHTML = `<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>`;
                 if (dom.mobileBgPlay) dom.mobileBgPlay.textContent = "❚❚";
                 if (window.setAlbumArtModalPlayState) window.setAlbumArtModalPlayState(true);
+                ensureSpatialLoopRunning();
                 if (!STATE.userPaused) {
                   reclaimMediaSessionControl('playing');
                 }
@@ -3773,6 +3893,7 @@
                   return;
                 }
 
+                pauseAuxAcousticPlayers();
                 if ('mediaSession' in navigator) {
                   navigator.mediaSession.playbackState = 'paused';
                 }
@@ -3780,6 +3901,7 @@
                   pauseMediaSessionAnchor();
                 }
               } else if (e.data === YT.PlayerState.ENDED) {
+                pauseAuxAcousticPlayers();
                 dom.deckPlayIcon.innerHTML = `<path d="M8 5v14l11-7z"/>`;
                 if (dom.mobileBgPlay) dom.mobileBgPlay.textContent = "▶";
                 if (window.setAlbumArtModalPlayState) window.setAlbumArtModalPlayState(false);
@@ -3813,12 +3935,87 @@
 
       function initEffectsPane() {
         const toggles = ['grand', 'echo', '3d'];
-        window.auraAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        window.auraMasterGain = window.auraAudioCtx.createGain();
-        window.auraMasterGain.connect(window.auraAudioCtx.destination);
-        
-        // This function routes any generic HTMLMediaElement through our global effects
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          try {
+            window.auraAudioCtx = new AudioCtx();
+            window.auraMasterGain = window.auraAudioCtx.createGain();
+            window.auraBassFilter = window.auraAudioCtx.createBiquadFilter();
+            window.auraBassFilter.type = 'lowshelf';
+            window.auraBassFilter.frequency.value = 140;
+
+            window.auraEchoDelay = window.auraAudioCtx.createDelay(2.0);
+            window.auraEchoDelay.delayTime.value = 0.28;
+            window.auraEchoFeedback = window.auraAudioCtx.createGain();
+            window.auraEchoFeedback.gain.value = 0;
+
+            window.auraPanner3D = window.auraAudioCtx.createPanner
+              ? window.auraAudioCtx.createPanner()
+              : null;
+            if (window.auraPanner3D) {
+              window.auraPanner3D.panningModel = 'HRTF';
+              window.auraPanner3D.distanceModel = 'inverse';
+              window.auraPanner3D.setPosition(0, 0, -1);
+            }
+
+            window.auraMasterGain.connect(window.auraBassFilter);
+            if (window.auraPanner3D) {
+              window.auraBassFilter.connect(window.auraPanner3D);
+              window.auraPanner3D.connect(window.auraAudioCtx.destination);
+              window.auraPanner3D.connect(window.auraEchoDelay);
+            } else {
+              window.auraBassFilter.connect(window.auraAudioCtx.destination);
+              window.auraBassFilter.connect(window.auraEchoDelay);
+            }
+            window.auraEchoDelay.connect(window.auraEchoFeedback);
+            window.auraEchoFeedback.connect(window.auraEchoDelay);
+            window.auraEchoDelay.connect(window.auraAudioCtx.destination);
+          } catch (ctxErr) {
+            console.warn("AudioContext init skipped:", ctxErr);
+          }
+        }
+
+        let webAudioSpatialTimer = null;
+        function syncWebAudioEffectNodes() {
+          if (!window.auraAudioCtx) return;
+          const flags = getEffectFlags();
+          if (window.auraMasterGain) {
+            window.auraMasterGain.gain.value = flags.isGrand ? (1.0 + (flags.grandVal / 100) * 0.8) : 1.0;
+          }
+          if (window.auraBassFilter) {
+            window.auraBassFilter.gain.value = flags.isGrand ? (flags.grandVal / 100) * 8 : 0;
+          }
+          if (window.auraEchoFeedback) {
+            window.auraEchoFeedback.gain.value = flags.isEcho ? Math.min(0.6, (flags.echoVal / 100) * 0.55) : 0;
+          }
+          if (window.auraPanner3D) {
+            if (flags.is3d) {
+              if (!webAudioSpatialTimer) {
+                webAudioSpatialTimer = setInterval(() => {
+                  const curFlags = getEffectFlags();
+                  if (!curFlags.is3d || !window.auraPanner3D) return;
+                  const radius = 0.5 + (curFlags.spatialVal / 100) * 2.0;
+                  const angle = (Date.now() / 1000) * 1.4;
+                  window.auraPanner3D.setPosition(
+                    Math.sin(angle) * radius,
+                    0,
+                    Math.cos(angle) * radius
+                  );
+                }, 50);
+              }
+            } else {
+              if (webAudioSpatialTimer) {
+                clearInterval(webAudioSpatialTimer);
+                webAudioSpatialTimer = null;
+              }
+              window.auraPanner3D.setPosition(0, 0, -1);
+            }
+          }
+        }
+
+        // 동일 출처 HTMLMediaElement용 Web Audio(HRTF 3D 포함) 라우팅
         window.applyGlobalEffects = function(mediaElement) {
+          if (!window.auraAudioCtx || !window.auraMasterGain) return;
           try {
              const source = window.auraAudioCtx.createMediaElementSource(mediaElement);
              source.connect(window.auraMasterGain);
@@ -3826,6 +4023,8 @@
              console.warn("Cannot route this media element due to CORS or already routed:", e);
           }
         };
+
+        const koNames = { grand: '웅장함', echo: '에코', '3d': '입체 음향' };
 
         toggles.forEach(effect => {
           const toggleEl = document.getElementById(`effect-${effect}-toggle`);
@@ -3837,63 +4036,46 @@
           
           if (savedToggle === '1') toggleEl.checked = true;
           if (sliderEl && savedValue) sliderEl.value = savedValue;
-          
-          if (sliderEl) {
-            sliderEl.disabled = !toggleEl.checked;
-          }
+          if (sliderEl) sliderEl.disabled = !toggleEl.checked;
 
           toggleEl.addEventListener('change', (e) => {
             localStorage.setItem(`aura_effect_${effect}_active`, e.target.checked ? '1' : '0');
             if (sliderEl) sliderEl.disabled = !e.target.checked;
-            
-            let koName = effect === 'grand' ? '웅장함' : effect === 'echo' ? '에코' : '입체 음향';
-            
-            if (effect === 'grand') {
-              if (e.target.checked) {
-                window.auraMasterGain.gain.value = 1.5;
-                if (STATE.isEngineReady && STATE.auxGrand && STATE.playerEngine.getPlayerState() === 1) {
-                  STATE.auxGrand.forEach(p => { if (p.playVideo) p.playVideo(); });
-                }
-              } else {
-                window.auraMasterGain.gain.value = 1.0;
-                if (STATE.isEngineReady && STATE.auxGrand) {
-                  STATE.auxGrand.forEach(p => { if (p.pauseVideo) p.pauseVideo(); });
-                }
-              }
+            if (window.auraAudioCtx?.state === 'suspended') {
+              window.auraAudioCtx.resume().catch(() => {});
             }
-            if (effect === 'echo') {
-              if (e.target.checked) {
-                if (STATE.isEngineReady && STATE.auxEcho && STATE.playerEngine.getPlayerState() === 1) {
-                  STATE.auxEcho.forEach(p => { if (p.playVideo) p.playVideo(); });
-                }
+
+            syncWebAudioEffectNodes();
+            if (STATE.isEngineReady && STATE.playerEngine) {
+              if (STATE.playerEngine.getPlayerState?.() === 1) {
+                ensureSpatialLoopRunning();
+                processAcousticEffectsTick();
               } else {
-                if (STATE.isEngineReady && STATE.auxEcho) {
-                  STATE.auxEcho.forEach(p => { if (p.pauseVideo) p.pauseVideo(); });
+                const { isGrand, grandVal } = getEffectFlags();
+                const baseVol = parseInt(dom.deckVolume.value, 10) || 0;
+                const mult = isGrand ? (1.0 + (grandVal / 50) * 1.0) : 1.0;
+                STATE.playerEngine.setVolume(Math.min(100, Math.round(baseVol * mult)));
+                if (!getEffectFlags().isEcho && !getEffectFlags().is3d) {
+                  pauseAuxAcousticPlayers();
                 }
               }
             }
 
-            triggerToast(`${koName} 효과가 사이트 전역 모드로 ${e.target.checked ? '켜졌습니다' : '꺼졌습니다'}.`);
+            triggerToast(`${koNames[effect]} 효과가 ${e.target.checked ? '켜졌습니다' : '꺼졌습니다'}.`);
           });
 
           if (sliderEl) {
             sliderEl.addEventListener('input', (e) => {
               localStorage.setItem(`aura_effect_${effect}_val`, e.target.value);
-              if (STATE.isEngineReady && STATE.playerEngine) {
-                const vol = parseInt(dom.deckVolume.value, 10);
-                if (effect === 'grand' && STATE.auxGrand) {
-                  let grandMultiplier = parseInt(e.target.value, 10) / 100;
-                  STATE.auxGrand.forEach(p => { if (p.setVolume) p.setVolume(vol * grandMultiplier); });
-                }
-                if (effect === 'echo' && STATE.auxEcho) {
-                  let echoMultiplier = parseInt(e.target.value, 10) / 50;
-                  const echoVols = [0.5, 0.25, 0.1];
-                  STATE.auxEcho.forEach((p, i) => { if (p.setVolume) p.setVolume(Math.min(100, vol * echoVols[i] * echoMultiplier)); });
-                }
+              syncWebAudioEffectNodes();
+              if (STATE.isEngineReady && STATE.playerEngine?.getPlayerState?.() === 1) {
+                processAcousticEffectsTick();
               }
             });
           }
         });
+
+        syncWebAudioEffectNodes();
       }
 
       function bootstrapApp() {
