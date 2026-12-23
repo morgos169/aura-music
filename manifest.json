@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Aura Music",
   "short_name": "Aura Music",
-  "description": "YouTube 음악 플레이어 — 음원 검색, 차트, 플레이리스트",
+  "description": "YouTube 음악 플레이어 — 음원 검색, 가사, 플레이리스트",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
